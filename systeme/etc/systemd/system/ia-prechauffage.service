@@ -1,0 +1,12 @@
+[Unit]
+Description=Préchargement du modèle d'IA en mémoire
+After=ollama.service
+Requires=ollama.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/ia-prechauffer
+TimeoutStartSec=0
+
+[Install]
+WantedBy=multi-user.target

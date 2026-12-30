@@ -1,0 +1,10 @@
+[Unit]
+Description=Diagnostic de test (écrit l'état sur la console série)
+After=multi-user.target nodm.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/ia-diagnostic
+
+[Install]
+WantedBy=multi-user.target

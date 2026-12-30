@@ -1,0 +1,10 @@
+#!/bin/sh
+# Télécharge un modèle Ollama (nécessite Internet) puis le sélectionne.
+#   sudo ia-telecharger-modele qwen2.5-coder:7b
+# Les modèles sont stockés dans /opt/ollama/models : sans persistance, ils
+# disparaissent au redémarrage.
+set -e
+[ -n "$1" ] || { echo "Usage : sudo ia-telecharger-modele nom:taille"; exit 1; }
+OLLAMA_HOST=127.0.0.1:11434 /opt/ollama/bin/ollama pull "$1"
+echo "$1" > /etc/ia-code/modele
+echo "Modèle $1 installé et sélectionné."

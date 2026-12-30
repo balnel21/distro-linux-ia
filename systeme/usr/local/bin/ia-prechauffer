@@ -1,0 +1,10 @@
+#!/bin/sh
+# Charge le modèle en mémoire dès le démarrage et le garde chargé (keep_alive -1).
+M="$(cat /etc/ia-code/modele 2>/dev/null)"
+[ -n "$M" ] || M="qwen2.5-coder:3b"
+i=0
+while [ $i -lt 120 ]; do
+  curl -s -o /dev/null http://127.0.0.1:11434/api/tags && break
+  sleep 1; i=$((i+1))
+done
+curl -s -m 3600 http://127.0.0.1:11434/api/generate -d "{\"model\":\"$M\",\"keep_alive\":-1}" >/dev/null

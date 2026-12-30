@@ -1,0 +1,15 @@
+#!/bin/sh
+# Monte le dossier des modèles stocké SANS compression sur le support de démarrage
+# (clé USB / ISO) par-dessus /opt/ollama/models, pour éviter la décompression xz
+# du squashfs à chaque lecture du modèle.
+for d in /run/live/medium /lib/live/mount/medium /usr/lib/live/mount/medium; do
+  if [ -d "$d/modeles/blobs" ]; then
+    mkdir -p /opt/ollama/models
+    if ! mountpoint -q /opt/ollama/models; then
+      mount --bind "$d/modeles" /opt/ollama/models && echo "Modèles montés depuis $d/modeles"
+    fi
+    exit 0
+  fi
+done
+echo "Dossier modeles introuvable sur le support ; utilisation de /opt/ollama/models local"
+exit 0

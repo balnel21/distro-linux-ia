@@ -1,0 +1,6 @@
+*.iso
+*.iso.*
+lb-travail/
+cache/
+iso/
+__pycache__/

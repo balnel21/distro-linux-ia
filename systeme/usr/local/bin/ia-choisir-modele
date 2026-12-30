@@ -1,0 +1,9 @@
+#!/bin/sh
+# Change le modèle utilisé par l'Atelier IA Code.
+#   sudo ia-choisir-modele qwen2.5-coder:7b
+# Le modèle doit être présent (voir « ollama list ») ; sinon, avec Internet :
+#   sudo ia-telecharger-modele qwen2.5-coder:7b
+set -e
+if [ -z "$1" ]; then echo "Modèle actuel : $(cat /etc/ia-code/modele)"; echo "Usage : sudo ia-choisir-modele nom:taille"; exit 0; fi
+echo "$1" > /etc/ia-code/modele
+echo "Modèle sélectionné : $1. Recharge la page de l'interface (F5)."
