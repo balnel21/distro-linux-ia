@@ -1,0 +1,1 @@
+ia ALL=(root) NOPASSWD: /usr/local/bin/ia-installer

@@ -10,8 +10,10 @@
     <keybind key="A-F4"><action name="Close"/></keybind>
     <keybind key="W-d"><action name="ToggleShowDesktop"/></keybind>
     <keybind key="C-A-t"><action name="Execute"><command>x-terminal-emulator</command></action></keybind>
+      <keybind key="C-A-i"><action name="Execute"><command>ia-installer-fenetre</command></action></keybind>
   </keyboard>
-  <mouse><dragThreshold>1</dragThreshold></mouse>
+  <mouse>
+    <context name="Desktop"><mousebind button="Right" action="Press"><action name="ShowMenu"><menu>root-menu</menu></action></mousebind></context><dragThreshold>1</dragThreshold></mouse>
   <applications>
     <application class="firefox-esr"><fullscreen>yes</fullscreen><decor>no</decor></application>
   </applications>

@@ -88,6 +88,16 @@ locales
 console-setup
 keyboard-configuration
 sudo
+xterm
+parted
+ntfs-3g
+dosfstools
+grub-pc-bin
+grub2-common
+grub-efi-amd64-bin
+efibootmgr
+os-prober
+squashfs-tools
 libstdc++6
 libgomp1
 pciutils
@@ -121,11 +131,15 @@ systemctl enable ollama.service
 systemctl enable ia-prechauffage.service
 systemctl enable ia-code.service
 systemctl enable ia-diagnostic.service
+systemctl enable ia-install-boot.service
 systemctl set-default graphical.target || true
 # pas de mise en veille automatique
 systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target || true
 EOF
 chmod 755 config/hooks/normal/0900-mini-ia.hook.chroot
+mkdir -p config/hooks/normal
+cp "$ICI/scripts/menu-install.hook.binary" config/hooks/normal/0950-menu-install.hook.binary
+chmod 755 config/hooks/normal/0950-menu-install.hook.binary
 
 # 6) Construction
 echo "== Construction de l'ISO (peut durer longtemps)"
@@ -135,6 +149,6 @@ ISO=$(ls -1 *.iso 2>/dev/null | head -1)
 [ -n "$ISO" ] || { echo "Échec : aucune ISO produite"; exit 1; }
 mv "$ISO" "$ICI/iso/mini-ia-code.iso"
 cd "$ICI"
-lb clean --purge >/dev/null 2>&1 || true
+echo "(dossier de travail lb-travail conservé)"
 ls -lh "$ICI/iso/mini-ia-code.iso"
 sha256sum "$ICI/iso/mini-ia-code.iso" | tee "$ICI/iso/mini-ia-code.iso.sha256"

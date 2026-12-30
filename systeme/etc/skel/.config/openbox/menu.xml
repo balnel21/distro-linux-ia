@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<openbox_menu xmlns="http://openbox.org/3.4/menu">
+  <menu id="root-menu" label="Mini IA Code">
+    <item label="Installer sur ce PC"><action name="Execute"><command>/usr/local/bin/ia-installer-fenetre</command></action></item>
+    <item label="Recharger l'Atelier"><action name="Execute"><command>firefox-esr --kiosk http://127.0.0.1:8765/</command></action></item>
+    <separator/>
+    <item label="Redémarrer"><action name="Execute"><command>systemctl reboot</command></action></item>
+    <item label="Éteindre"><action name="Execute"><command>systemctl poweroff</command></action></item>
+  </menu>
+</openbox_menu>

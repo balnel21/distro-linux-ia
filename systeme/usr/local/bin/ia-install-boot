@@ -1,0 +1,9 @@
+#!/bin/sh
+# Lancé au démarrage si le menu a choisi « Installer Mini IA Code sur ce PC ».
+grep -qw 'ia.install' /proc/cmdline || exit 0
+systemctl stop nodm.service 2>/dev/null
+/usr/local/bin/ia-installer
+echo
+echo "Appuie sur Entrée pour redémarrer."
+read -r _
+systemctl reboot

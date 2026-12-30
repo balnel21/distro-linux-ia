@@ -181,3 +181,38 @@ ollama pull qwen2.5-coder:3b
 python3 ui/serveur.py
 # puis ouvrir http://127.0.0.1:8765/
 ```
+
+## Installer Mini IA Code sur le disque dur
+
+L'installateur est un programme en mode texte, en français, fourni avec la clé (ce n'est pas Calamares). Il copie tout le système : Ollama, le modèle, l'interface, le Bureau et le démarrage automatique.
+
+La clé USB suffit pour utiliser Mini IA Code sans toucher à Windows. Si tu veux, tu peux aussi **l'installer sur le disque dur** du PC. Le système installé est complet : Ollama, le modèle, l'interface, le Bureau et le démarrage automatique.
+
+Deux choix sont proposés :
+
+- **Installer à côté de Windows** : Windows est conservé. Sa partition est réduite pour faire de la place, et au démarrage un menu (GRUB) propose **Mini IA Code** ou **Windows**.
+- **Utiliser tout le disque** : pour un PC dédié. **Tout le contenu du disque est effacé**, Windows et fichiers compris.
+
+### Avant de commencer
+
+1. **Sauvegarde** tes fichiers importants sur un disque externe ou une autre clé.
+2. Si **BitLocker** est activé (chiffrement de Windows), récupère ta **clé de récupération BitLocker** (compte Microsoft, https://account.microsoft.com/devices/recoverykey) et désactive BitLocker avant l'installation. Sinon la partition Windows ne pourra pas être réduite, et Windows pourra demander cette clé au démarrage.
+3. Désactive le **démarrage rapide** de Windows : Panneau de configuration → Options d'alimentation → « Choisir l'action des boutons d'alimentation » → décoche « Activer le démarrage rapide ». Puis **arrête** Windows complètement (pas de mise en veille prolongée).
+4. Pour le double démarrage, tu peux réduire Windows toi-même : clic droit sur le menu Démarrer → **Gestion des disques** → clic droit sur le lecteur C: → **Réduire le volume**. L'installateur sait aussi le faire lui-même ; laisse au moins **8 Go**, plutôt **20 Go**, pour Mini IA Code.
+5. Note si Windows démarre en **UEFI** ou en **BIOS** (Legacy) et démarre la clé dans le même mode.
+
+### Lancer l'installateur
+
+- **Depuis le menu de démarrage** de la clé : choisis **« Installer Mini IA Code sur ce PC »**.
+- **Depuis le Bureau** : appuie sur **Ctrl+Alt+I** pour ouvrir l'installateur. Tu peux aussi réduire le panneau IA, faire un **clic droit sur le fond du Bureau** (Openbox) puis choisir **« Installer sur ce PC »** ; le navigateur en plein écran cache souvent ce fond, le raccourci est donc plus simple.
+- Ou dans une console (Ctrl+Alt+F2) : `sudo ia-installer`.
+
+L'installateur pose les questions en français : le mode, le disque, la place pour Mini IA Code, puis demande de taper **OUI** pour confirmer. À la fin, redémarre et retire la clé.
+
+Sur le système installé, l'utilisateur est `ia` et le mot de passe `live`.
+
+### Limites de l'installateur
+
+- L'installation « tout le disque » et le double démarrage ont été testés en BIOS dans une machine virtuelle (QEMU), avec une fausse partition Windows NTFS. Ils n'ont pas été testés sur un vrai PC Windows. L'installation en UEFI n'a pas été testée. En cas de doute, utilise la clé USB, qui ne modifie jamais le disque.
+- Après le double démarrage, le menu GRUB propose « Mini IA Code GNU/Linux » (choix par défaut) puis « Windows ». Windows peut lancer une vérification du disque (chkdsk) à son premier démarrage après la réduction de sa partition : c'est normal.
+- Les disques chiffrés (BitLocker) ne sont pas pris en charge.
