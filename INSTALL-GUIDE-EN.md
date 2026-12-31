@@ -1,3 +1,5 @@
+> **New lightweight edition (2 GB RAM)**: for **Azatoth 0.1.3 mini** (Void Linux + IceWM + llama.cpp), see the [Azatoth 0.1.3 mini Installation Guide (EN)](azatoth/INSTALL-GUIDE-AZATOTH-EN.md).
+
 # Mini IA Code installation guide (v0.1.2)
 
 Mini IA Code is a small Linux distribution (Debian 12) with a French coding AI. It works **offline**. This guide explains, step by step, how to put it on a USB stick, boot from it, and optionally install it on the hard disk.

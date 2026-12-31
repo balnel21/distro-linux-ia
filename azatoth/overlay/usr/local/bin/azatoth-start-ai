@@ -1,0 +1,30 @@
+#!/bin/sh
+# Démarre llama-server en local uniquement (127.0.0.1:8080)
+MODEL=""
+for p in \
+  /opt/azatoth/models/LFM3-1.7B-OPUS55-FRONTEND-CODER-heretic-Q4_K_M.gguf \
+  /run/initramfs/live/models/LFM3-1.7B-OPUS55-FRONTEND-CODER-heretic-Q4_K_M.gguf; do
+  if [ -r "$p" ]; then
+    MODEL="$p"
+    break
+  fi
+done
+
+if [ -z "$MODEL" ]; then
+  echo "[azatoth] Modèle GGUF introuvable" >&2
+  exit 1
+fi
+
+THREADS=$(nproc 2>/dev/null || echo 2)
+[ "$THREADS" -gt 4 ] && THREADS=4
+
+export LD_LIBRARY_PATH="/opt/azatoth/llama:$LD_LIBRARY_PATH"
+exec /opt/azatoth/llama/llama-server \
+  -m "$MODEL" \
+  --host 127.0.0.1 \
+  --port 8080 \
+  -c 4096 \
+  -t "$THREADS" \
+  --no-repack \
+  --reasoning-format none \
+  --log-disable

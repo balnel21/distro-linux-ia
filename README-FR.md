@@ -1,3 +1,5 @@
+> **Nouvelle édition légère (2 Go RAM)** : pour **Azatoth 0.1.3 mini** (Void Linux + IceWM + llama.cpp), voir le [Guide d'installation Azatoth 0.1.3 mini (FR)](azatoth/GUIDE-INSTALLATION-AZATOTH-FR.md).
+
 # Mini IA Code — une mini distribution Linux pour coder avec une IA, hors ligne
 
 **Mini IA Code** est une petite distribution Linux (basée sur Debian 12) qui démarre depuis une clé USB directement sur **l'Atelier IA Code** : une IA qui parle français et t'aide à créer des applications en HTML, CSS et JavaScript.
