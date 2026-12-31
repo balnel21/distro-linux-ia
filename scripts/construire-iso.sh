@@ -55,7 +55,7 @@ rm -rf "$TRAVAIL"; mkdir -p "$TRAVAIL"; cd "$TRAVAIL"
 lb config --distribution "$DISTRO" --architectures amd64 --binary-images iso-hybrid \
   --archive-areas "main contrib non-free-firmware" \
   --debian-installer none --apt-recommends false \
-  --bootappend-live "boot=live components username=ia hostname=mini-ia-code locales=fr_FR.UTF-8 keyboard-layouts=fr timezone=Europe/Paris quiet splash" \
+  --bootappend-live "boot=live components username=ia hostname=mini-ia-code locales=fr_FR.UTF-8 keyboard-layouts=fr timezone=Europe/Paris persistence quiet splash" \
   --iso-application "Mini IA Code" --iso-volume "MINI_IA_CODE" \
   --memtest none --win32-loader false
 

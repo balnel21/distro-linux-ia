@@ -15,6 +15,36 @@ OLLAMA = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434")
 PORT = int(os.environ.get("IA_PORT", "8765"))
 MODEL_FILE = os.environ.get("IA_MODELE_FICHIER", "/etc/ia-code/modele")
 
+def _inscriptible(d):
+    """Vrai si on peut créer le dossier et y écrire un fichier."""
+    try:
+        os.makedirs(d, exist_ok=True)
+        t = os.path.join(d, ".essai-ecriture")
+        with open(t, "w") as f:
+            f.write("ok")
+        os.remove(t)
+        return True
+    except OSError:
+        return False
+
+DOSSIER_DEMANDE = PROJECTS
+PERSISTANT = True
+def _choisir_dossier():
+    """Si le dossier des projets n'est pas accessible en écriture (droits, support en lecture seule),
+    on se rabat sur un autre dossier accessible plutôt que d'empêcher l'enregistrement."""
+    global PROJECTS, PERSISTANT
+    if _inscriptible(PROJECTS):
+        return
+    home = os.path.expanduser("~")
+    for c in (os.path.join(home, ".ia-projets"), os.path.join(home, "Projets-secours"),
+              "/tmp/ia-projets-%d" % os.getuid()):
+        if c != DOSSIER_DEMANDE and _inscriptible(c):
+            sys.stderr.write("[atelier] %s non accessible en écriture, utilisation de %s\n" % (DOSSIER_DEMANDE, c))
+            PROJECTS = c
+            PERSISTANT = not c.startswith("/tmp/")
+            return
+_choisir_dossier()
+
 SYSTEM_PROMPT = (
     "Tu es un expert en développement web : HTML, CSS et JavaScript. "
     "Tu aides à créer des applications web, des pages, des jeux et des outils qui fonctionnent dans un navigateur. "
@@ -108,7 +138,8 @@ class H(SimpleHTTPRequestHandler):
         self._json(404, {"erreur": "inconnu"})
 
     def etat(self):
-        info = {"modele": current_model(), "ollama": False, "modeles": [], "projets": PROJECTS}
+        info = {"modele": current_model(), "ollama": False, "modeles": [], "projets": PROJECTS,
+                "dossier_demande": DOSSIER_DEMANDE, "secours": PROJECTS != DOSSIER_DEMANDE}
         try:
             with urllib.request.urlopen(OLLAMA + "/api/tags", timeout=3) as r:
                 tags = json.load(r)
@@ -132,7 +163,7 @@ class H(SimpleHTTPRequestHandler):
                 p = os.path.join(PROJECTS, f)
                 items.append({"nom": f[:-5], "modifie": int(os.path.getmtime(p))})
         items.sort(key=lambda x: -x["modifie"])
-        self._json(200, {"projets": items, "dossier": PROJECTS})
+        self._json(200, {"projets": items, "dossier": PROJECTS, "secours": PROJECTS != DOSSIER_DEMANDE})
 
     def charger(self, raw):
         name = safe_name(raw)
@@ -152,15 +183,21 @@ class H(SimpleHTTPRequestHandler):
             data = json.loads(self._body() or b"{}")
         except ValueError:
             return self._json(400, {"erreur": "JSON invalide"})
-        os.makedirs(PROJECTS, exist_ok=True)
+        try:
+            os.makedirs(PROJECTS, exist_ok=True)
+        except OSError:
+            _choisir_dossier()
         proj = {"nom": name, "html": data.get("html", ""), "css": data.get("css", ""), "js": data.get("js", "")}
         tmp = os.path.join(PROJECTS, name + ".json.tmp")
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(proj, f, ensure_ascii=False, indent=1)
-        os.replace(tmp, os.path.join(PROJECTS, name + ".json"))
-        with open(os.path.join(PROJECTS, name + ".html"), "w", encoding="utf-8") as f:
-            f.write(combine(proj))
-        self._json(200, {"ok": True, "nom": name})
+        try:
+            os.replace(tmp, os.path.join(PROJECTS, name + ".json"))
+            with open(os.path.join(PROJECTS, name + ".html"), "w", encoding="utf-8") as f:
+                f.write(combine(proj))
+        except OSError as e:
+            return self._json(500, {"erreur": "écriture impossible dans %s : %s" % (PROJECTS, e.strerror or e)})
+        self._json(200, {"ok": True, "nom": name, "dossier": PROJECTS, "secours": PROJECTS != DOSSIER_DEMANDE})
 
     def exporter(self, raw):
         name = safe_name(raw)
@@ -184,7 +221,15 @@ class H(SimpleHTTPRequestHandler):
             self.send_error(404, "Application introuvable")
             return
         with open(p, encoding="utf-8") as f:
-            data = combine(json.load(f)).encode("utf-8")
+            html = combine(json.load(f))
+        # Échap dans l'application demande à la page principale de fermer la fenêtre.
+        pont = ("<scr" + "ipt>document.addEventListener('keydown',function(e){if(e.key==='Escape'){"
+                "try{parent.postMessage({iaFermer:true},'*')}catch(x){}}},true);</scr" + "ipt>")
+        if re.search(r"</body>", html, re.I):
+            html = re.sub(r"</body>", lambda m: pont + m.group(0), html, count=1, flags=re.I)
+        else:
+            html += pont
+        data = html.encode("utf-8")
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(data)))
@@ -273,7 +318,6 @@ def combine(p):
             + (p.get("nom") or "Projet") + "</title>" + style + "</head>\n<body>\n" + html + script + "</body>\n</html>\n")
 
 if __name__ == "__main__":
-    os.makedirs(PROJECTS, exist_ok=True)
     srv = ThreadingHTTPServer(("127.0.0.1", PORT), H)
     print("Atelier IA Code sur http://127.0.0.1:%d  (projets : %s)" % (PORT, PROJECTS), flush=True)
     srv.serve_forever()

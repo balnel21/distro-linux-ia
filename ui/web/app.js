@@ -207,8 +207,14 @@
 
   /* ---------- Projets ---------- */
   function nomValide() {
-    const n = $("nomProjet").value.trim();
-    if (!n) { toast("Donne un nom au projet"); $("nomProjet").focus(); return null; }
+    let n = $("nomProjet").value.trim();
+    if (!n) {
+      const rep = prompt("Nom de l'application à enregistrer sur le Bureau :", "");
+      if (rep === null) return null;
+      n = rep.trim();
+      if (!n) { toast("Donne un nom au projet"); $("nomProjet").focus(); return null; }
+      $("nomProjet").value = n;
+    }
     if (/[\/\\]/.test(n) || n.startsWith(".")) { toast("Nom invalide : pas de / ni de point au début"); return null; }
     return n;
   }
@@ -278,6 +284,8 @@
   }
 
   $("btnSauver").addEventListener("click", sauver);
+  $("btnSauverCode").addEventListener("click", sauver);
+  $("btnExporterCode").addEventListener("click", exporter);
   $("btnOuvrir").addEventListener("click", ouvrirListe);
   $("btnFermerDlg").addEventListener("click", () => $("dlgOuvrir").close());
   $("btnExporter").addEventListener("click", exporter);

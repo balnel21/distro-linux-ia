@@ -1,0 +1,26 @@
+#!/bin/sh
+# Garantit que la session graphique (nodm -> Openbox -> Firefox kiosque) démarre.
+# Sur la clé USB, nodm est normalement lancé comme gestionnaire d'affichage.
+# S'il ne l'est pas (écran noir), on le lance ici.
+nodm_tourne() {
+  pgrep -x nodm >/dev/null 2>&1 || systemctl is-active --quiet nodm.service 2>/dev/null
+}
+# Laisser le temps au démarrage normal et à live-config (création de l'utilisateur ia).
+i=0
+while [ $i -lt 20 ]; do
+  nodm_tourne && break
+  sleep 1; i=$((i+1))
+done
+if nodm_tourne; then
+  echo "ia-session : nodm déjà démarré, rien à faire"
+  # Rester actif tant que nodm tourne ; s'il s'arrête, systemd relance ce service.
+  while nodm_tourne; do sleep 10; done
+  exit 0
+fi
+# Attendre que l'utilisateur de la session existe.
+U="$(awk -F= '/^LIVE_USERNAME=/{gsub(/"/,"",$2); print $2}' /etc/live/config.conf.d/mini-ia.conf 2>/dev/null)"
+[ -n "$U" ] || U=ia
+i=0
+while ! id "$U" >/dev/null 2>&1 && [ $i -lt 60 ]; do sleep 1; i=$((i+1)); done
+echo "ia-session : nodm non démarré, lancement de la session graphique"
+exec /usr/sbin/nodm

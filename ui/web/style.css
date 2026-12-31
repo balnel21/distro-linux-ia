@@ -86,3 +86,11 @@ body:not(.ia-replie) #btnIA{display:none}
 .marque{white-space:nowrap}
 .moitie.ia header .projet-zone input[type=text]{width:150px}
 body{overflow:hidden}
+
+.fenetre-tete button.fermer{background:#b3261e;color:#fff;border-color:#b3261e;font-weight:600}
+.fenetre-tete button.fermer:hover{background:#d93025}
+
+.btn-sauver-code{background:#1f8b4c;border-color:#1f8b4c;color:#fff;font-weight:700;white-space:nowrap}
+.btn-sauver-code:hover{background:#27a85d}
+.barre-enregistrer{display:flex;align-items:center;gap:8px;padding:6px 8px;background:#1b212b;border-bottom:1px solid var(--bord);flex-wrap:wrap}
+.btn-sauver-code{font-size:14px;padding:6px 12px}

@@ -51,6 +51,11 @@
       <label class="case"><input type="checkbox" id="autoApercu" checked> Aperçu auto</label>
       <button id="btnApercu">Actualiser</button>
     </div>
+    <div class="barre-enregistrer">
+      <button id="btnSauverCode" class="principal btn-sauver-code" title="Enregistrer l'application et l'ajouter au Bureau (Ctrl+S)">💾 Enregistrer sur le Bureau</button>
+      <button id="btnExporterCode" title="Télécharger l'application en un seul fichier HTML">⬇ Exporter</button>
+      <span class="discret">Ctrl+S</span>
+    </div>
     <div class="zone-code">
       <textarea id="code-html" class="code" spellcheck="false" data-lang="html"></textarea>
       <textarea id="code-css" class="code" spellcheck="false" data-lang="css" hidden></textarea>
@@ -84,7 +89,7 @@
 
 <div id="menuCtx" class="menu-ctx" hidden>
   <button data-action="lancer">Lancer</button>
-  <button data-action="fenetre">Ouvrir dans une fenêtre du navigateur</button>
+  <button data-action="fenetre">Ouvrir dans une fenêtre</button>
   <button data-action="modifier">Modifier avec l'IA</button>
   <button data-action="renommer">Renommer…</button>
   <button data-action="exporter">Exporter…</button>

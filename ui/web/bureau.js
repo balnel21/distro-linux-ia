@@ -118,8 +118,10 @@
   function docLocal(d, nom) {
     const css = d.css && d.css.trim() ? "<style>" + d.css + "</style>" : "";
     const js = d.js && d.js.trim() ? "<scr" + "ipt>" + d.js + "</scr" + "ipt>" : "";
-    if (/<html[\s>]/i.test(d.html || "")) return d.html + css + js;
-    return "<!DOCTYPE html><html lang=\"fr\"><head><meta charset=\"utf-8\"><title>" + nom + "</title>" + css + "</head><body>" + (d.html || "") + js + "</body></html>";
+    const pont = "<scr" + "ipt>document.addEventListener('keydown',function(e){if(e.key==='Escape'){try{parent.postMessage({iaFermer:true},'*')}catch(x){}}},true);</scr" + "ipt>";
+    const jsApp = js + pont;
+    if (/<html[\s>]/i.test(d.html || "")) return d.html + css + jsApp;
+    return "<!DOCTYPE html><html lang=\"fr\"><head><meta charset=\"utf-8\"><title>" + nom + "</title>" + css + "</head><body>" + (d.html || "") + jsApp + "</body></html>";
   }
 
   async function lancer(p) {
@@ -129,11 +131,11 @@
     const tete = document.createElement("div"); tete.className = "fenetre-tete";
     const titre = document.createElement("span"); titre.className = "titre"; titre.textContent = p.nom;
     const bRech = document.createElement("button"); bRech.textContent = "⟳"; bRech.title = "Recharger";
-    const bExt = document.createElement("button"); bExt.textContent = "⧉"; bExt.title = "Ouvrir dans une fenêtre du navigateur";
+    const bIA = document.createElement("button"); bIA.textContent = "✦ IA"; bIA.title = "Revenir à l'IA";
     const bMin = document.createElement("button"); bMin.textContent = "—"; bMin.title = "Réduire";
     const bMax = document.createElement("button"); bMax.textContent = "□"; bMax.title = "Agrandir / restaurer";
-    const bFerm = document.createElement("button"); bFerm.textContent = "✕"; bFerm.title = "Fermer";
-    tete.append(titre, bRech, bExt, bMin, bMax, bFerm);
+    const bFerm = document.createElement("button"); bFerm.textContent = "✕ Fermer"; bFerm.title = "Fermer (Échap)"; bFerm.className = "fermer";
+    tete.append(titre, bRech, bIA, bMin, bMax, bFerm);
     const ifr = document.createElement("iframe");
     ifr.setAttribute("sandbox", "allow-scripts allow-modals allow-forms allow-pointer-lock");
     ifr.title = p.nom;
@@ -160,7 +162,7 @@
     }
     charger();
     bRech.addEventListener("click", charger);
-    bExt.addEventListener("click", () => ouvrirNavigateur(p));
+    bIA.addEventListener("click", () => { if (window.AtelierIA) window.AtelierIA.afficherIA(); const z = $("saisie") || document.querySelector("#messages"); if (z && z.focus) z.focus(); });
     bMin.addEventListener("click", () => { f.hidden = true; majTaches(); });
     bMax.addEventListener("click", () => {
       if (f.dataset.max) {
@@ -206,15 +208,23 @@
   }
 
   function ouvrirNavigateur(p) {
-    if (p.local) {
-      contenuLocal(p).then((d) => {
-        const w = window.open("", "_blank");
-        if (w) { w.document.open(); w.document.write(docLocal(d || {}, p.nom)); w.document.close(); }
-      });
-    } else {
-      window.open("/applis/" + encodeURIComponent(p.nom) + ".html", "_blank", "popup=yes,width=1000,height=700");
-    }
+    // Toujours dans la page : en mode kiosque, une nouvelle fenêtre du navigateur
+    // passerait en plein écran et masquerait l'IA.
+    lancer(p);
   }
+  function fermerActive() {
+    let cible = null, z = -1;
+    ouvertes.forEach((f) => { if (!f.hidden && Number(f.style.zIndex || 0) >= z) { z = Number(f.style.zIndex || 0); cible = f; } });
+    if (!cible) return false;
+    const b = cible.querySelector(".fermer");
+    if (b) b.click();
+    return true;
+  }
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && fermerActive()) { e.preventDefault(); }
+  }, true);
+  // Échap depuis l'intérieur de l'application (iframe)
+  window.addEventListener("message", (e) => { if (e.data && e.data.iaFermer) fermerActive(); });
 
   async function chargerDansEditeur(p) {
     let d = null;
