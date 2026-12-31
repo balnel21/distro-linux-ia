@@ -53,14 +53,16 @@
 
   function dessiner() {
     icones.innerHTML = "";
+    if (window.BureauV12) window.BureauV12.avantDessin(icones);
+    const visibles = window.BureauV12 ? liste.filter((p) => window.BureauV12.surBureau(p)) : liste;
     $("nbApplis").textContent = liste.length ? liste.length + (liste.length > 1 ? " applications" : " application") : "";
-    if (!liste.length) {
+    if (!visibles.length) {
       const v = document.createElement("div");
       v.className = "vide-bureau";
       v.textContent = "Aucune application pour l'instant. Crée-en une avec l'IA puis clique sur « Enregistrer » : elle apparaîtra ici.";
       icones.appendChild(v);
     }
-    liste.forEach((p) => {
+    visibles.forEach((p) => {
       const d = document.createElement("div");
       d.className = "icone" + (choisie === p.nom ? " choisie" : "");
       d.tabIndex = 0;
@@ -280,6 +282,11 @@
       a.download = p.nom + ".html"; a.click();
     });
   }
+
+  window.Bureau = { lancer, chargerListe, supprimer, renommer, modifier, exporter, toast, fermerActive,
+    get liste() { return liste; }, fenetres, activer: (f) => activer(f), majTaches,
+    enregistrerFenetre: (nom, f) => { ouvertes.set(nom, f); }, retirerFenetre: (nom) => { ouvertes.delete(nom); },
+    estOuverte: (nom) => ouvertes.get(nom), suivantDecalage: () => decalage++ };
 
   /* ---------- Synchronisation ---------- */
   window.addEventListener("atelier:projets", chargerListe);

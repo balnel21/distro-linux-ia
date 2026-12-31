@@ -1,4 +1,4 @@
-# Guide d'installation de Mini IA Code (v1.1)
+# Guide d'installation de Mini IA Code (v1.2)
 
 Mini IA Code est une mini distribution Linux (Debian 12) avec une IA de programmation en français, qui fonctionne **hors ligne**. Ce guide explique, pas à pas, comment la mettre sur une clé USB, démarrer dessus, et éventuellement l'installer sur le disque dur.
 
@@ -10,25 +10,25 @@ Mini IA Code est une mini distribution Linux (Debian 12) avec une IA de programm
 
 ## 1. Télécharger les fichiers
 
-Sur la page de la version v1.1 de GitHub (dépôt `balnel21/distro-linux-ia`, rubrique *Releases*), télécharge :
+Sur la page de la version v1.2 de GitHub (dépôt `balnel21/distro-linux-ia`, rubrique *Releases*), télécharge :
 
-- `mini-ia-code-v1.1.iso.001`
-- `mini-ia-code-v1.1.iso.002`
-- `assembler-v1.1.bat`
+- `mini-ia-code-v1.2.iso.001`
+- `mini-ia-code-v1.2.iso.002`
+- `assembler-v1.2.bat`
 
 Mets les 3 fichiers dans le **même dossier**.
 
 ## 2. Assembler l'ISO avec le fichier .bat
 
-1. Double-clique sur `assembler-v1.1.bat`.
-2. Il recolle les deux morceaux et crée `mini-ia-code-v1.1.iso`.
+1. Double-clique sur `assembler-v1.2.bat`.
+2. Il recolle les deux morceaux et crée `mini-ia-code-v1.2.iso`.
 3. Il affiche ensuite l'empreinte **SHA256** de l'ISO et l'empreinte attendue. **Les deux doivent être identiques.** Si elles sont différentes, un téléchargement est incomplet : retélécharge les morceaux et recommence.
 
 Sous Linux ou macOS, sans le .bat :
 
 ```
-cat mini-ia-code-v1.1.iso.001 mini-ia-code-v1.1.iso.002 > mini-ia-code-v1.1.iso
-sha256sum mini-ia-code-v1.1.iso
+cat mini-ia-code-v1.2.iso.001 mini-ia-code-v1.2.iso.002 > mini-ia-code-v1.2.iso
+sha256sum mini-ia-code-v1.2.iso
 ```
 
 ## 3. Écrire l'ISO sur la clé USB
@@ -37,7 +37,7 @@ sha256sum mini-ia-code-v1.1.iso
 
 1. Télécharge Rufus sur https://rufus.ie et lance-le.
 2. Dans **Périphérique**, choisis ta clé USB.
-3. Clique sur **SÉLECTION** et choisis `mini-ia-code-v1.1.iso`.
+3. Clique sur **SÉLECTION** et choisis `mini-ia-code-v1.2.iso`.
 4. Clique sur **DÉMARRER**. Si Rufus demande le mode d'écriture, choisis **Écrire en mode image DD**.
 5. Accepte l'effacement de la clé et attends la fin.
 
@@ -50,12 +50,12 @@ Avec cette option, la clé fonctionne, mais **les projets enregistrés sont perd
 3. Clique sur **DÉMARRER** et choisis **Écrire en mode image ISO** (pas DD), sinon la persistance n'est pas créée.
 4. Rufus crée une partition nommée `persistence`. Mini IA Code démarre avec l'option `persistence`, donc les projets enregistrés sont conservés après un redémarrage.
 
-> **Attention :** les clés écrites avec la **v1.0** n'utilisaient jamais la partition persistante, même si Rufus l'avait créée. Il faut **réécrire la clé avec la v1.1** pour que les projets soient conservés.
+> **Attention :** les clés écrites avec la **v1.0** n'utilisaient jamais la partition persistante, même si Rufus l'avait créée. Il faut **réécrire la clé avec la v1.2** pour que les projets soient conservés.
 
 ### Option C : Ventoy
 
 1. Installe Ventoy sur la clé (https://www.ventoy.net, `Ventoy2Disk.exe` sous Windows).
-2. Copie `mini-ia-code-v1.1.iso` sur la clé, comme un fichier ordinaire.
+2. Copie `mini-ia-code-v1.2.iso` sur la clé, comme un fichier ordinaire.
 3. Démarre sur la clé et choisis l'ISO dans le menu Ventoy.
 
 Pour la persistance avec Ventoy, voir la section « Garder ses applications » du README-FR.md.
@@ -63,7 +63,7 @@ Pour la persistance avec Ventoy, voir la section « Garder ses applications » d
 ### Sous Linux
 
 ```
-sudo dd if=mini-ia-code-v1.1.iso of=/dev/sdX bs=4M status=progress conv=fsync
+sudo dd if=mini-ia-code-v1.2.iso of=/dev/sdX bs=4M status=progress conv=fsync
 ```
 
 Remplace `/dev/sdX` par ta clé (vérifie bien la lettre : tout son contenu sera effacé).
@@ -91,6 +91,30 @@ Pour revenir à Windows : éteins le PC, retire la clé, rallume.
 - L'application apparaît alors sous forme d'icône sur le Bureau. Double-clique dessus pour la lancer ; elle s'ouvre dans une fenêtre, avec un bouton **« ✕ Fermer »** (ou la touche Échap).
 
 Sans persistance (option A), les applications enregistrées disparaissent à l'extinction. Avec la persistance (option B), elles sont toujours là après un redémarrage.
+
+## Utilisation (nouveautés de la v1.2)
+
+**Icônes toujours présentes sur le Bureau**
+
+- **Traitement de texte** : un petit éditeur de texte avec gras, italique, souligné, titres, listes, alignement et taille du texte.
+  - **Nouveau** : commence un document vide.
+  - **Ouvrir** : affiche les documents du dossier Documents et en ouvre un.
+  - **Enregistrer** (ou **Ctrl+S**) : enregistre le document dans Documents ; un nom est demandé s'il n'en a pas.
+  - **Transformer en application** : enregistre le document comme application, avec sa propre icône sur le Bureau.
+  - **✕ Fermer** : ferme la fenêtre.
+- **Documents** : ouvre une fenêtre qui liste les documents du traitement de texte.
+- **Applications** : contient les applications retirées du Bureau.
+- **Corbeille** : une application ou un document supprimé y est déplacé. Ouvre-la pour **Restaurer** un élément ou **Vider la corbeille**.
+
+**Épingler une application** : clic droit sur l'icône d'une application, puis **« Retirer du Bureau »** (elle reste dans le dossier Applications) ou **« Épingler au Bureau »**.
+
+**Copier / coller** : **Ctrl+C**, **Ctrl+X** et **Ctrl+V** fonctionnent dans le traitement de texte, la discussion avec l'IA, l'éditeur de code et les fenêtres des applications, et d'une fenêtre à l'autre. Un clic droit dans ces zones affiche le menu **Couper / Copier / Coller**.
+
+**Fermer les fenêtres** : chaque fenêtre (traitement de texte, dossiers, applications) a un bouton **« ✕ Fermer »**. Le panneau de l'IA, lui, ne peut jamais être fermé : on peut seulement le réduire avec **« ◀ Réduire »** et le rouvrir avec **« ✦ IA »**.
+
+**Clavier** : en haut du panneau de l'IA, le sélecteur **⌨** permet de choisir **AZERTY (fr)**, **QWERTY (us)** ou **Español (es)**. **Alt+Maj** passe aussi d'une disposition à l'autre. Le choix est conservé après un redémarrage (avec la persistance).
+
+Tout est rangé dans le dossier des projets, donc conservé avec la persistance.
 
 ## 6. Installer Mini IA Code sur le disque dur (facultatif)
 

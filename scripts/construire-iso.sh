@@ -87,6 +87,8 @@ fonts-dejavu-core
 locales
 console-setup
 keyboard-configuration
+x11-xkb-utils
+xkb-data
 sudo
 xterm
 parted

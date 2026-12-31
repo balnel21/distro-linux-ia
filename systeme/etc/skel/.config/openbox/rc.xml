@@ -7,7 +7,7 @@
   <desktops><number>1</number></desktops>
   <keyboard>
     <keybind key="F11"><action name="ToggleFullscreen"/></keybind>
-    <keybind key="A-F4"><action name="Close"/></keybind>
+    <!-- v1.2 : Alt+F4 ne ferme plus Firefox (le panneau IA reste toujours ouvert) -->
     <keybind key="W-d"><action name="ToggleShowDesktop"/></keybind>
     <keybind key="C-A-t"><action name="Execute"><command>x-terminal-emulator</command></action></keybind>
       <keybind key="C-A-i"><action name="Execute"><command>ia-installer-fenetre</command></action></keybind>

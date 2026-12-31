@@ -4,7 +4,7 @@
 - Relaie le chat vers Ollama (127.0.0.1:11434) en flux
 - Enregistre / charge / exporte les projets dans le dossier projets
 Aucune dépendance externe (bibliothèque standard Python 3)."""
-import json, os, re, sys, urllib.request, urllib.error
+import json, os, re, sys, shutil, time, subprocess, threading, urllib.request, urllib.error
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs, unquote
 
@@ -44,6 +44,180 @@ def _choisir_dossier():
             PERSISTANT = not c.startswith("/tmp/")
             return
 _choisir_dossier()
+
+
+# ---------------------------------------------------------------------------
+# v1.2 : documents du traitement de texte, corbeille, épinglage, clavier
+# Tout est rangé dans le dossier des projets, donc conservé par la persistance.
+# ---------------------------------------------------------------------------
+DISPOSITIONS = ("fr", "us", "es")
+
+def _dossier(nom):
+    d = os.path.join(PROJECTS, nom)
+    os.makedirs(d, exist_ok=True)
+    return d
+
+def _lire_json(p, defaut):
+    try:
+        with open(p, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return defaut
+
+def _ecrire_json(p, obj):
+    tmp = p + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(obj, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, p)
+
+def reglages():
+    return _lire_json(os.path.join(PROJECTS, ".reglages.json"), {})
+
+def maj_reglages(**kw):
+    r = reglages(); r.update(kw)
+    _ecrire_json(os.path.join(PROJECTS, ".reglages.json"), r)
+    return r
+
+def noms_applis():
+    try:
+        return sorted(f[:-5] for f in os.listdir(PROJECTS) if f.endswith(".json") and not f.startswith("."))
+    except OSError:
+        return []
+
+def liste_documents():
+    d = _dossier("Documents")
+    out = []
+    for f in os.listdir(d):
+        if f.endswith(".json"):
+            p = os.path.join(d, f)
+            out.append({"nom": f[:-5], "modifie": int(os.path.getmtime(p))})
+    out.sort(key=lambda x: x["nom"].lower())
+    return out
+
+def liste_corbeille():
+    d = _dossier("Corbeille")
+    out = []
+    for f in os.listdir(d):
+        if f.endswith(".meta.json"):
+            m = _lire_json(os.path.join(d, f), None)
+            if m:
+                m["id"] = f[:-10]
+                out.append(m)
+    out.sort(key=lambda x: -x.get("supprime", 0))
+    return out
+
+def mettre_corbeille(typ, nom):
+    """Déplace une application ou un document dans la corbeille."""
+    d = _dossier("Corbeille")
+    ident = "%d-%s-%s" % (int(time.time() * 1000), typ, re.sub(r"[^\w-]", "_", nom))
+    dest = os.path.join(d, ident)
+    os.makedirs(dest, exist_ok=True)
+    if typ == "appli":
+        srcs = [os.path.join(PROJECTS, nom + ".json"), os.path.join(PROJECTS, nom + ".html")]
+    else:
+        srcs = [os.path.join(_dossier("Documents"), nom + ".json")]
+    if not os.path.exists(srcs[0]):
+        shutil.rmtree(dest, ignore_errors=True)
+        return False
+    for s in srcs:
+        if os.path.exists(s):
+            shutil.move(s, os.path.join(dest, os.path.basename(s)))
+    _ecrire_json(os.path.join(d, ident + ".meta.json"),
+                 {"type": typ, "nom": nom, "supprime": int(time.time())})
+    return True
+
+def restaurer(ident):
+    if not ident or "/" in ident or "\\" in ident or ident.startswith("."):
+        return None, "identifiant invalide"
+    d = _dossier("Corbeille")
+    meta = _lire_json(os.path.join(d, ident + ".meta.json"), None)
+    src = os.path.join(d, ident)
+    if not meta or not os.path.isdir(src):
+        return None, "élément introuvable"
+    typ, nom = meta["type"], meta["nom"]
+    base = PROJECTS if typ == "appli" else _dossier("Documents")
+    cible = nom
+    n = 1
+    while os.path.exists(os.path.join(base, cible + ".json")):
+        n += 1
+        cible = "%s (restauré%s)" % (nom, "" if n == 2 else " %d" % (n - 1))
+    for f in os.listdir(src):
+        ext = os.path.splitext(f)[1]
+        shutil.move(os.path.join(src, f), os.path.join(base, cible + ext))
+    if typ == "appli" and cible != nom:
+        p = os.path.join(base, cible + ".json")
+        j = _lire_json(p, None)
+        if j is not None:
+            j["nom"] = cible; _ecrire_json(p, j)
+    shutil.rmtree(src, ignore_errors=True)
+    os.remove(os.path.join(d, ident + ".meta.json"))
+    return {"type": typ, "nom": cible}, None
+
+def _xenv():
+    env = dict(os.environ)
+    env.setdefault("DISPLAY", ":0")
+    if not env.get("DISPLAY"):
+        env["DISPLAY"] = ":0"
+    if "XAUTHORITY" not in env:
+        xa = os.path.join(os.path.expanduser("~"), ".Xauthority")
+        if os.path.exists(xa):
+            env["XAUTHORITY"] = xa
+    return env
+
+def appliquer_clavier(dispo):
+    """Place la disposition choisie en premier, garde les trois pour Alt+Maj."""
+    ordre = [dispo] + [x for x in DISPOSITIONS if x != dispo]
+    try:
+        r = subprocess.run(["setxkbmap", "-layout", ",".join(ordre), "-option",
+                            "-option", "grp:alt_shift_toggle"],
+                           env=_xenv(), capture_output=True, text=True, timeout=10)
+        return r.returncode == 0, (r.stderr or "").strip()
+    except Exception as e:
+        return False, str(e)
+
+def clavier_actuel():
+    try:
+        r = subprocess.run(["setxkbmap", "-query"], env=_xenv(), capture_output=True, text=True, timeout=10)
+        info = {}
+        for l in r.stdout.splitlines():
+            if ":" in l:
+                k, v = l.split(":", 1); info[k.strip()] = v.strip()
+        return info
+    except Exception as e:
+        return {"erreur": str(e)}
+
+def _appliquer_au_demarrage():
+    dispo = reglages().get("clavier", "fr")
+    if dispo not in DISPOSITIONS:
+        dispo = "fr"
+    for i in range(60):
+        ok, _ = appliquer_clavier(dispo)
+        if ok:
+            return
+        time.sleep(3)
+threading.Thread(target=_appliquer_au_demarrage, daemon=True).start()
+
+PONT_APPLI = (
+    "<scr" + "ipt>(function(){var P=function(m){try{parent.postMessage(m,'*')}catch(x){}}};"
+    "function champ(t){return t&&(t.tagName==='TEXTAREA'||(t.tagName==='INPUT'&&/^(text|search|url|tel|password|email|number)?$/i.test(t.type||'')))}"
+    "function sel(){var a=document.activeElement;if(champ(a)&&a.selectionStart!=null){return a.value.substring(a.selectionStart,a.selectionEnd)}return String(window.getSelection())}"
+    "function inserer(txt,couper){var a=document.activeElement;"
+    "if(champ(a)&&a.selectionStart!=null){var s=a.selectionStart,e=a.selectionEnd;a.value=a.value.substring(0,s)+txt+a.value.substring(e);a.selectionStart=a.selectionEnd=s+txt.length;a.dispatchEvent(new Event('input',{bubbles:true}));return}"
+    "if(a&&a.isContentEditable){document.execCommand('insertText',false,txt);return}"
+    "try{document.execCommand('insertText',false,txt)}catch(x){}}"
+    "function couperSel(){var a=document.activeElement;if(champ(a)&&a.selectionStart!=null){var s=a.selectionStart,e=a.selectionEnd;a.value=a.value.substring(0,s)+a.value.substring(e);a.selectionStart=a.selectionEnd=s;a.dispatchEvent(new Event('input',{bubbles:true}));return}try{document.execCommand('delete')}catch(x){}}"
+    "document.addEventListener('keydown',function(e){if(e.key==='Escape'){P({iaFermer:true})}"
+    "if((e.ctrlKey||e.metaKey)&&!e.altKey){var k=e.key.toLowerCase();"
+    "if(k==='c'||k==='x'){var t=sel();if(t){P({iaPresse:t});if(k==='x')couperSel()}e.preventDefault()}"
+    "else if(k==='v'){e.preventDefault();P({iaColler:true})}"
+    "else if(k==='w'||k==='q'){e.preventDefault()}}},true);"
+    "document.addEventListener('copy',function(e){var t=sel();if(t){P({iaPresse:t});try{e.clipboardData.setData('text/plain',t);e.preventDefault()}catch(x){}}},true);"
+    "document.addEventListener('cut',function(e){var t=sel();if(t){P({iaPresse:t});try{e.clipboardData.setData('text/plain',t);e.preventDefault()}catch(x){}couperSel()}},true);"
+    "document.addEventListener('paste',function(e){try{var t=e.clipboardData.getData('text/plain');if(t){P({iaPresse:t})}}catch(x){}},true);"
+    "document.addEventListener('contextmenu',function(e){e.preventDefault();var a=document.activeElement;P({iaMenu:{x:e.clientX,y:e.clientY,sel:sel(),editable:champ(a)||!!(a&&a.isContentEditable)||!!document.designMode}}) },true);"
+    "window.addEventListener('message',function(e){var d=e.data||{};if(typeof d.iaInserer==='string'){inserer(d.iaInserer)}if(d.iaCouper){var t=sel();P({iaPresse:t});couperSel()}if(d.iaCopier){P({iaPresse:sel()})}if(d.iaFocus){try{window.focus()}catch(x){}}});"
+    "document.addEventListener('mousedown',function(){P({iaActif:true})},true);"
+    "})();</scr" + "ipt>")
 
 SYSTEM_PROMPT = (
     "Tu es un expert en développement web : HTML, CSS et JavaScript. "
@@ -111,6 +285,16 @@ class H(SimpleHTTPRequestHandler):
             return self.exporter(unquote(u.path[len("/api/export/"):]))
         if u.path.startswith("/applis/"):
             return self.appli(unquote(u.path[len("/applis/"):]))
+        if u.path == "/api/bureau":
+            return self.bureau()
+        if u.path == "/api/documents":
+            return self._json(200, {"documents": liste_documents()})
+        if u.path.startswith("/api/documents/"):
+            return self.doc_charger(unquote(u.path[len("/api/documents/"):]))
+        if u.path == "/api/corbeille":
+            return self._json(200, {"corbeille": liste_corbeille()})
+        if u.path == "/api/clavier":
+            return self._json(200, {"disposition": reglages().get("clavier", "fr"), "xkb": clavier_actuel(), "choix": list(DISPOSITIONS)})
         if u.path == "/":
             self.path = "/index.html"
         return super().do_GET()
@@ -123,6 +307,19 @@ class H(SimpleHTTPRequestHandler):
             return self.sauver(unquote(u.path[len("/api/projets/"):]))
         if u.path == "/api/renommer":
             return self.renommer()
+        if u.path.startswith("/api/documents/"):
+            return self.doc_sauver(unquote(u.path[len("/api/documents/"):]))
+        if u.path == "/api/epingler":
+            return self.epingler()
+        if u.path == "/api/corbeille/restaurer":
+            return self.corbeille_restaurer()
+        if u.path == "/api/corbeille/vider":
+            shutil.rmtree(os.path.join(PROJECTS, "Corbeille"), ignore_errors=True)
+            return self._json(200, {"ok": True})
+        if u.path == "/api/corbeille/document":
+            return self.corbeille_document()
+        if u.path == "/api/clavier":
+            return self.clavier()
         self._json(404, {"erreur": "inconnu"})
 
     def do_DELETE(self):
@@ -132,9 +329,16 @@ class H(SimpleHTTPRequestHandler):
             if not name:
                 return self._json(400, {"erreur": "nom invalide"})
             p = os.path.join(PROJECTS, name + ".json")
+            # v1.2 : la suppression met l'application dans la corbeille
             if os.path.exists(p):
-                os.remove(p)
-            return self._json(200, {"ok": True})
+                mettre_corbeille("appli", name)
+            return self._json(200, {"ok": True, "corbeille": True})
+        if u.path.startswith("/api/documents/"):
+            name = safe_name(unquote(u.path[len("/api/documents/"):]))
+            if not name:
+                return self._json(400, {"erreur": "nom invalide"})
+            ok = mettre_corbeille("document", name)
+            return self._json(200 if ok else 404, {"ok": ok})
         self._json(404, {"erreur": "inconnu"})
 
     def etat(self):
@@ -159,7 +363,7 @@ class H(SimpleHTTPRequestHandler):
         os.makedirs(PROJECTS, exist_ok=True)
         items = []
         for f in sorted(os.listdir(PROJECTS)):
-            if f.endswith(".json"):
+            if f.endswith(".json") and not f.startswith("."):
                 p = os.path.join(PROJECTS, f)
                 items.append({"nom": f[:-5], "modifie": int(os.path.getmtime(p))})
         items.sort(key=lambda x: -x["modifie"])
@@ -213,6 +417,82 @@ class H(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    # ---------------- v1.2 ----------------
+    def bureau(self):
+        ne = [n for n in reglages().get("non_epingles", [])]
+        self._json(200, {"documents": liste_documents(), "corbeille": liste_corbeille(),
+                         "non_epingles": ne, "applis": noms_applis(),
+                         "clavier": reglages().get("clavier", "fr"), "dossier": PROJECTS})
+
+    def doc_charger(self, raw):
+        name = safe_name(raw)
+        p = os.path.join(_dossier("Documents"), (name or "") + ".json")
+        if not name or not os.path.exists(p):
+            return self._json(404, {"erreur": "document introuvable"})
+        self._json(200, _lire_json(p, {"nom": name, "html": ""}))
+
+    def doc_sauver(self, raw):
+        name = safe_name(raw)
+        if not name:
+            return self._json(400, {"erreur": "nom invalide (pas de / ni de point au début)"})
+        try:
+            data = json.loads(self._body() or b"{}")
+        except ValueError:
+            return self._json(400, {"erreur": "JSON invalide"})
+        html = data.get("html", "")
+        if not isinstance(html, str):
+            html = ""
+        _ecrire_json(os.path.join(_dossier("Documents"), name + ".json"), {"nom": name, "html": html})
+        self._json(200, {"ok": True, "nom": name})
+
+    def epingler(self):
+        try:
+            d = json.loads(self._body() or b"{}")
+        except ValueError:
+            return self._json(400, {"erreur": "JSON invalide"})
+        nom = safe_name(d.get("nom"))
+        if not nom:
+            return self._json(400, {"erreur": "nom invalide"})
+        ne = set(reglages().get("non_epingles", []))
+        if d.get("epingle", True):
+            ne.discard(nom)
+        else:
+            ne.add(nom)
+        maj_reglages(non_epingles=sorted(ne))
+        self._json(200, {"ok": True, "non_epingles": sorted(ne)})
+
+    def corbeille_restaurer(self):
+        try:
+            d = json.loads(self._body() or b"{}")
+        except ValueError:
+            return self._json(400, {"erreur": "JSON invalide"})
+        res, err = restaurer(str(d.get("id", "")))
+        if err:
+            return self._json(404, {"erreur": err})
+        self._json(200, dict(res, ok=True))
+
+    def corbeille_document(self):
+        try:
+            d = json.loads(self._body() or b"{}")
+        except ValueError:
+            return self._json(400, {"erreur": "JSON invalide"})
+        nom = safe_name(d.get("nom"))
+        if not nom or not mettre_corbeille("document", nom):
+            return self._json(404, {"erreur": "document introuvable"})
+        self._json(200, {"ok": True})
+
+    def clavier(self):
+        try:
+            d = json.loads(self._body() or b"{}")
+        except ValueError:
+            return self._json(400, {"erreur": "JSON invalide"})
+        dispo = d.get("disposition")
+        if dispo not in DISPOSITIONS:
+            return self._json(400, {"erreur": "disposition inconnue (fr, us ou es)"})
+        maj_reglages(clavier=dispo)
+        ok, err = appliquer_clavier(dispo)
+        self._json(200, {"ok": True, "disposition": dispo, "applique": ok, "erreur": err, "xkb": clavier_actuel()})
+
     def appli(self, raw):
         """Sert l'application enregistrée comme page web (pour l'ouvrir dans une fenêtre)."""
         name = safe_name(raw[:-5] if raw.endswith(".html") else raw)
@@ -222,9 +502,7 @@ class H(SimpleHTTPRequestHandler):
             return
         with open(p, encoding="utf-8") as f:
             html = combine(json.load(f))
-        # Échap dans l'application demande à la page principale de fermer la fenêtre.
-        pont = ("<scr" + "ipt>document.addEventListener('keydown',function(e){if(e.key==='Escape'){"
-                "try{parent.postMessage({iaFermer:true},'*')}catch(x){}}},true);</scr" + "ipt>")
+        pont = PONT_APPLI
         if re.search(r"</body>", html, re.I):
             html = re.sub(r"</body>", lambda m: pont + m.group(0), html, count=1, flags=re.I)
         else:

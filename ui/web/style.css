@@ -94,3 +94,24 @@ body{overflow:hidden}
 .btn-sauver-code:hover{background:#27a85d}
 .barre-enregistrer{display:flex;align-items:center;gap:8px;padding:6px 8px;background:#1b212b;border-bottom:1px solid var(--bord);flex-wrap:wrap}
 .btn-sauver-code{font-size:14px;padding:6px 12px}
+
+/* ===== v1.2 ===== */
+.icone-systeme .img-systeme{font-size:28px}
+.fenetre-corps{flex:1;display:flex;flex-direction:column;min-height:0;background:#1b2028;color:#e6e6e6}
+.tt{display:flex;flex-direction:column;flex:1;min-height:0}
+.tt-barre,.tt-outils{display:flex;align-items:center;gap:6px;padding:5px 8px;background:#262c36;flex-wrap:wrap}
+.tt-outils{background:#20252e;border-top:1px solid #333}
+.tt-barre .espace{flex:1}
+.tt-outils button{min-width:30px}
+.tt-page{flex:1;overflow:auto;background:#fff;color:#111;margin:10px;padding:24px 32px;border-radius:4px;outline:none;font-family:serif;font-size:16px;line-height:1.5;user-select:text}
+.dossier{flex:1;overflow:auto;padding:8px}
+.dossier-barre{display:flex;gap:8px;align-items:center;padding:4px 4px 8px;flex-wrap:wrap}
+.dossier-ligne{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:6px;cursor:default}
+.dossier-ligne:hover{background:rgba(255,255,255,.07)}
+.dossier-nom{flex:1}
+.dossier-actions{display:flex;gap:4px}
+.dossier-vide{padding:10px}
+.menu-libre button[disabled]{opacity:.45}
+.clavier-choix{display:flex;align-items:center;gap:3px;font-size:12px;white-space:nowrap}
+.clavier-choix select{font-size:12px;padding:2px}
+button.danger{color:#ffb4ae}
