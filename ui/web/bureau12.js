@@ -1,4 +1,4 @@
-/* v1.2 : traitement de texte, dossiers Documents / Applications / Corbeille, épinglage,
+/* v0.1.2 : traitement de texte, dossiers Documents / Applications / Corbeille, épinglage,
    copier-coller partout, protection du panneau IA, sélecteur de clavier. */
 (function () {
   "use strict";

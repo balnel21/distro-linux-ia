@@ -47,7 +47,7 @@ _choisir_dossier()
 
 
 # ---------------------------------------------------------------------------
-# v1.2 : documents du traitement de texte, corbeille, épinglage, clavier
+# v0.1.2 : documents du traitement de texte, corbeille, épinglage, clavier
 # Tout est rangé dans le dossier des projets, donc conservé par la persistance.
 # ---------------------------------------------------------------------------
 DISPOSITIONS = ("fr", "us", "es")
@@ -329,7 +329,7 @@ class H(SimpleHTTPRequestHandler):
             if not name:
                 return self._json(400, {"erreur": "nom invalide"})
             p = os.path.join(PROJECTS, name + ".json")
-            # v1.2 : la suppression met l'application dans la corbeille
+            # v0.1.2 : la suppression met l'application dans la corbeille
             if os.path.exists(p):
                 mettre_corbeille("appli", name)
             return self._json(200, {"ok": True, "corbeille": True})
@@ -417,7 +417,7 @@ class H(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
-    # ---------------- v1.2 ----------------
+    # ---------------- v0.1.2 ----------------
     def bureau(self):
         ne = [n for n in reglages().get("non_epingles", [])]
         self._json(200, {"documents": liste_documents(), "corbeille": liste_corbeille(),

@@ -1,4 +1,4 @@
-# Mini IA Code installation guide (v1.2)
+# Mini IA Code installation guide (v0.1.2)
 
 Mini IA Code is a small Linux distribution (Debian 12) with a French coding AI. It works **offline**. This guide explains, step by step, how to put it on a USB stick, boot from it, and optionally install it on the hard disk.
 
@@ -10,25 +10,25 @@ Mini IA Code is a small Linux distribution (Debian 12) with a French coding AI. 
 
 ## 1. Download the files
 
-On the v1.2 release page on GitHub (repository `balnel21/distro-linux-ia`, *Releases*), download:
+On the v0.1.2 release page on GitHub (repository `balnel21/distro-linux-ia`, *Releases*), download:
 
-- `mini-ia-code-v1.2.iso.001`
-- `mini-ia-code-v1.2.iso.002`
-- `assembler-v1.2.bat`
+- `mini-ia-code-v0.1.2.iso.001`
+- `mini-ia-code-v0.1.2.iso.002`
+- `assembler-v0.1.2.bat`
 
 Put the 3 files in the **same folder**.
 
 ## 2. Assemble the ISO with the .bat file
 
-1. Double-click `assembler-v1.2.bat`.
-2. It joins the two parts and creates `mini-ia-code-v1.2.iso`.
+1. Double-click `assembler-v0.1.2.bat`.
+2. It joins the two parts and creates `mini-ia-code-v0.1.2.iso`.
 3. It then shows the **SHA256** checksum of the ISO and the expected checksum. **They must be identical.** If they differ, a download is incomplete: download the parts again and retry.
 
 On Linux or macOS, without the .bat:
 
 ```
-cat mini-ia-code-v1.2.iso.001 mini-ia-code-v1.2.iso.002 > mini-ia-code-v1.2.iso
-sha256sum mini-ia-code-v1.2.iso
+cat mini-ia-code-v0.1.2.iso.001 mini-ia-code-v0.1.2.iso.002 > mini-ia-code-v0.1.2.iso
+sha256sum mini-ia-code-v0.1.2.iso
 ```
 
 ## 3. Write the ISO to the USB stick
@@ -37,7 +37,7 @@ sha256sum mini-ia-code-v1.2.iso
 
 1. Download Rufus from https://rufus.ie and start it.
 2. Under **Device**, select your USB stick.
-3. Click **SELECT** and choose `mini-ia-code-v1.2.iso`.
+3. Click **SELECT** and choose `mini-ia-code-v0.1.2.iso`.
 4. Click **START**. If Rufus asks for the write mode, choose **Write in DD Image mode**.
 5. Accept that the stick will be erased and wait until it finishes.
 
@@ -50,12 +50,12 @@ With this option the stick works, but **saved projects are lost when the PC is s
 3. Click **START** and choose **Write in ISO Image mode** (not DD), otherwise persistence is not created.
 4. Rufus creates a partition named `persistence`. Mini IA Code boots with the `persistence` option, so saved projects are kept after a reboot.
 
-> **Warning:** USB sticks written with **v1.0** never used the persistence partition, even when Rufus had created it. You must **rewrite the stick with v1.2** for projects to be kept.
+> **Warning:** USB sticks written with **v0.1.0** never used the persistence partition, even when Rufus had created it. You must **rewrite the stick with v0.1.2** for projects to be kept.
 
 ### Option C: Ventoy
 
 1. Install Ventoy on the stick (https://www.ventoy.net, `Ventoy2Disk.exe` on Windows).
-2. Copy `mini-ia-code-v1.2.iso` onto the stick like an ordinary file.
+2. Copy `mini-ia-code-v0.1.2.iso` onto the stick like an ordinary file.
 3. Boot from the stick and choose the ISO in the Ventoy menu.
 
 For persistence with Ventoy, see the persistence section of README-FR.md.
@@ -63,7 +63,7 @@ For persistence with Ventoy, see the persistence section of README-FR.md.
 ### On Linux
 
 ```
-sudo dd if=mini-ia-code-v1.2.iso of=/dev/sdX bs=4M status=progress conv=fsync
+sudo dd if=mini-ia-code-v0.1.2.iso of=/dev/sdX bs=4M status=progress conv=fsync
 ```
 
 Replace `/dev/sdX` with your stick (check the letter carefully: everything on it will be erased).
@@ -92,7 +92,7 @@ To go back to Windows: shut down, remove the stick, and switch the PC on again.
 
 Without persistence (option A), saved applications disappear at shutdown. With persistence (option B), they are still there after a reboot.
 
-## Usage (new in v1.2)
+## Usage (new in v0.1.2)
 
 **Icons always shown on the desktop**
 

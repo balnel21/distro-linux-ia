@@ -95,7 +95,7 @@ body{overflow:hidden}
 .barre-enregistrer{display:flex;align-items:center;gap:8px;padding:6px 8px;background:#1b212b;border-bottom:1px solid var(--bord);flex-wrap:wrap}
 .btn-sauver-code{font-size:14px;padding:6px 12px}
 
-/* ===== v1.2 ===== */
+/* ===== v0.1.2 ===== */
 .icone-systeme .img-systeme{font-size:28px}
 .fenetre-corps{flex:1;display:flex;flex-direction:column;min-height:0;background:#1b2028;color:#e6e6e6}
 .tt{display:flex;flex-direction:column;flex:1;min-height:0}
