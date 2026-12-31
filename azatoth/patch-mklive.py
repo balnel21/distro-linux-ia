@@ -14,9 +14,9 @@ txt = txt.replace(
     '--force-add "vmklive" --omit "systemd network network-legacy autoinstaller"'
 )
 
-# 3. Add "Installer Azatoth 0.1.3 mini sur ce PC" entry to GRUB UEFI menu
+# 3. Add "Installer Azatoth 0.1.4 mini sur ce PC" entry to GRUB UEFI menu
 grub_needle = '        write_entry "${ENTRY_TITLE}" "linux${id_sfx}" \\\n            "$BOOT_CMDLINE $cmdline" "$dtb"'
-grub_add = grub_needle + '\n        write_entry "Installer Azatoth 0.1.3 mini sur ce PC" "install${id_sfx}" \\\n            "$BOOT_CMDLINE azatoth.install $cmdline" "$dtb"'
+grub_add = grub_needle + '\n        write_entry "Installer Azatoth 0.1.4 mini sur ce PC" "install${id_sfx}" \\\n            "$BOOT_CMDLINE azatoth.install $cmdline" "$dtb"'
 assert grub_needle in txt, 'grub write_entry needle not found'
 txt = txt.replace(grub_needle, grub_add, 1)
 
@@ -51,13 +51,13 @@ new_efi = '\n'.join([
 txt = txt[:i1] + new_efi + txt[i2:]
 open(p, 'w').write(txt)
 
-# 5. Add "Installer Azatoth 0.1.3 mini sur ce PC" entry to BIOS Syslinux menu
+# 5. Add "Installer Azatoth 0.1.4 mini sur ce PC" entry to BIOS Syslinux menu
 import os
 iso_cfg = os.path.join(os.path.dirname(p), 'isolinux', 'isolinux.cfg.in')
 itxt = open(iso_cfg).read()
 ineedle = 'LABEL linuxram'
 iadd = '''LABEL install
-MENU LABEL Installer Azatoth 0.1.3 mini sur ce PC
+MENU LABEL Installer Azatoth 0.1.4 mini sur ce PC
 KERNEL /boot/vmlinuz
 APPEND initrd=/boot/initrd root=live:CDLABEL=VOID_LIVE init=/sbin/init ro rd.luks=0 rd.md=0 rd.dm=0 loglevel=4 vconsole.unicode=1 vconsole.keymap=@@KEYMAP@@ locale.LANG=@@LOCALE@@ @@BOOT_CMDLINE@@ azatoth.install
 

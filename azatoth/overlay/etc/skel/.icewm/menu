@@ -4,7 +4,7 @@ prog "Documents" folder-documents pcmanfm /home/ia/Projets/Documents
 prog "Applications" folder pcmanfm /home/ia/Projets
 prog "Corbeille" user-trash pcmanfm /home/ia/Projets/Corbeille
 separator
-prog "À propos d'Azatoth" help-about /usr/local/bin/azatoth-open-app --url http://127.0.0.1:8765/about.html --title "À propos — Azatoth 0.1.3 mini"
+prog "À propos d'Azatoth" help-about /usr/local/bin/azatoth-open-app --url http://127.0.0.1:8765/about.html --title "À propos — Azatoth 0.1.4 mini"
 separator
 prog "Mise en veille prolongée" system-suspend /usr/local/bin/azatoth-open-app --url "http://127.0.0.1:8765/power.html?action=hibernate" --title "Mise en veille prolongée"
 prog "Redémarrer" system-reboot /usr/local/bin/azatoth-open-app --url "http://127.0.0.1:8765/power.html?action=reboot" --title "Redémarrer"

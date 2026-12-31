@@ -1,4 +1,4 @@
-> **Nouvelle édition légère (2 Go RAM)** : pour **Azatoth 0.1.3 mini** (Void Linux + IceWM + llama.cpp), voir le [Guide d'installation Azatoth 0.1.3 mini (FR)](azatoth/GUIDE-INSTALLATION-AZATOTH-FR.md).
+> **Nouvelle édition légère (2 Go RAM)** : pour **Azatoth 0.1.4 mini** (Void Linux + IceWM + llama.cpp + discussions persistantes et cache KV), voir le [Guide d'installation Azatoth 0.1.4 mini (FR)](azatoth/GUIDE-INSTALLATION-AZATOTH-FR.md) et la [Configuration requise (FR)](azatoth/CONFIG-REQUISE-AZATOTH-FR.md).
 
 # Mini IA Code — une mini distribution Linux pour coder avec une IA, hors ligne
 

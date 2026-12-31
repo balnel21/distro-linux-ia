@@ -2,8 +2,8 @@
 set -euo pipefail
 export PATH="/tmp/xbps-static/usr/bin:/tmp/xbps-static/usr/sbin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 MODEL_PATH="/tmp/azatoth-cache/LFM3-1.7B-OPUS55-FRONTEND-CODER-heretic-Q4_K_M.gguf"
-OUT_DIR="/workspace/livraison/azatoth-0.1.3-mini"
-OUT_ISO="$OUT_DIR/azatoth-0.1.3-mini.iso"
+OUT_DIR="/workspace/livraison/azatoth-0.1.4-mini"
+OUT_ISO="$OUT_DIR/azatoth-0.1.4-mini.iso"
 MKLIVE_DIR="/tmp/azatoth-mklive"
 mkdir -p "$OUT_DIR"
 rm -rf "$MKLIVE_DIR"
@@ -18,7 +18,7 @@ sudo env PATH="$PATH" ./mklive.sh \
   -r https://repo-default.voidlinux.org/current \
   -c /tmp/azatoth-xbps-cache \
   -H /tmp/azatoth-xbps-host-cache \
-  -T "Azatoth 0.1.3 mini" \
+  -T "Azatoth 0.1.4 mini" \
   -k fr \
   -l fr_FR.UTF-8 \
   -C "live.user=ia live.autologin quiet" \
@@ -31,6 +31,6 @@ sudo env PATH="$PATH" ./mklive.sh \
   -x /workspace/azatoth/postsetup.sh \
   -o "$OUT_ISO"
 sudo chown box:box "$OUT_ISO"
-(cd "$OUT_DIR" && sha256sum azatoth-0.1.3-mini.iso > azatoth-0.1.3-mini.iso.sha256)
+(cd "$OUT_DIR" && sha256sum azatoth-0.1.4-mini.iso > azatoth-0.1.4-mini.iso.sha256)
 ls -lh "$OUT_ISO"
 cat "$OUT_ISO.sha256"

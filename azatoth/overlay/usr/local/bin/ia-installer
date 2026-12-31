@@ -1,5 +1,5 @@
 #!/bin/bash
-# Installateur d'Azatoth 0.1.3 mini (Void Linux) sur le disque dur.
+# Installateur d'Azatoth 0.1.4 mini (Void Linux) sur le disque dur.
 #   sudo ia-installer                 mode interactif (menu en français)
 #   sudo ia-installer --full /dev/sda --yes
 #   sudo ia-installer --alongside /dev/sda --size 20 --yes
@@ -49,7 +49,7 @@ choose_disk() {
 
 interactive_menu() {
   echo "==============================================="
-  echo "   Installer Azatoth 0.1.3 mini sur ce PC"
+  echo "   Installer Azatoth 0.1.4 mini sur ce PC"
   echo "==============================================="
   echo "Micrologiciel détecté : $FIRMWARE"
   echo
@@ -175,7 +175,7 @@ prepare_alongside() {
 }
 
 copy_system() {
-  say "Copie du système Azatoth 0.1.3 mini (quelques minutes)"
+  say "Copie du système Azatoth 0.1.4 mini (quelques minutes)"
   mkdir -p "$T"
   mount "$ROOT" "$T" || die "montage de $ROOT impossible"
   if [ -n "$ESP" ]; then
@@ -299,7 +299,7 @@ EOF
   cat > "$T/etc/default/grub" <<EOF
 GRUB_DEFAULT=0
 GRUB_TIMEOUT=5
-GRUB_DISTRIBUTOR="Azatoth 0.1.3 mini"
+GRUB_DISTRIBUTOR="Azatoth 0.1.4 mini"
 GRUB_CMDLINE_LINUX_DEFAULT="loglevel=4 quiet vconsole.keymap=fr locale.LANG=fr_FR.UTF-8 $resume_args"
 GRUB_CMDLINE_LINUX=""
 EOF
@@ -364,7 +364,7 @@ finish() {
   echo "Tu peux redémarrer et retirer la clé USB."
   echo "Connexion : utilisateur ia, mot de passe live."
   if [ "$MODE" = alongside ]; then
-    echo "Au démarrage, le menu GRUB propose Azatoth 0.1.3 mini et Windows."
+    echo "Au démarrage, le menu GRUB propose Azatoth 0.1.4 mini et Windows."
   fi
 }
 

@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 ROOTFS="$1"
-echo "[postsetup] Azatoth 0.1.3 mini — rootfs: $ROOTFS"
+echo "[postsetup] Azatoth 0.1.4 mini — rootfs: $ROOTFS"
 
 # 1. Copier l'interface web
 mkdir -p "$ROOTFS/usr/share/azatoth/web"
@@ -27,7 +27,7 @@ XBPS_ARCH=x86_64 xbps-install -y -r "$ROOTFS" -R https://repo-default.voidlinux.
   gcc pkg-config libwebkit2gtk41-devel gtk+3-devel libX11-devel
 
 chroot "$ROOTFS" /bin/sh -e -c '
-  gcc -O2 -pthread -o /usr/local/bin/azatoth-server /tmp/azatoth-server.c
+  gcc -O2 -pthread -o /usr/local/bin/azatoth-server /tmp/azatoth-server.c -lm
   gcc -O2 -o /usr/local/bin/azatoth-view /tmp/azatoth-view.c $(pkg-config --cflags --libs gtk+-3.0 webkit2gtk-4.1 x11)
   strip /usr/local/bin/azatoth-server /usr/local/bin/azatoth-view
   chmod 755 /usr/local/bin/azatoth-server /usr/local/bin/azatoth-view
@@ -58,9 +58,9 @@ chown -R root:root "$ROOTFS/etc/sudoers.d" "$ROOTFS/etc/profile.d" "$ROOTFS/etc/
 chmod 0750 "$ROOTFS/etc/sudoers.d" 2>/dev/null || true
 chmod 0440 "$ROOTFS/etc/sudoers.d/azatoth-installer" 2>/dev/null || true
 
-# 6. Branding Azatoth 0.1.3 mini
+# 6. Branding Azatoth 0.1.4 mini
 echo "azatoth" > "$ROOTFS/etc/hostname"
-echo "Azatoth 0.1.3 mini (\l)" > "$ROOTFS/etc/issue"
+echo "Azatoth 0.1.4 mini (\l)" > "$ROOTFS/etc/issue"
 
 # 7. Alléger l'image : supprimer docs, man, info, headers, locales inutiles, caches
 rm -rf "$ROOTFS/usr/share/man" "$ROOTFS/usr/share/doc" "$ROOTFS/usr/share/info" \

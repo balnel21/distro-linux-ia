@@ -1,4 +1,4 @@
-> **New lightweight edition (2 GB RAM)**: for **Azatoth 0.1.3 mini** (Void Linux + IceWM + llama.cpp), see the [Azatoth 0.1.3 mini Installation Guide (EN)](azatoth/INSTALL-GUIDE-AZATOTH-EN.md).
+> **New lightweight edition (2 GB RAM)**: for **Azatoth 0.1.4 mini** (Void Linux + IceWM + llama.cpp + persistent discussions & KV cache), see the [Azatoth 0.1.4 mini Installation Guide (EN)](azatoth/INSTALL-GUIDE-AZATOTH-EN.md) and [System Requirements (EN)](azatoth/SYSTEM-REQUIREMENTS-AZATOTH-EN.md).
 
 # Mini IA Code
 

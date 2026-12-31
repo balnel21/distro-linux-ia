@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Azatoth 0.1.3 mini — IA Code</title>
+<title>Azatoth 0.1.4 mini — IA Code</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div class="app">
   <header class="topbar">
     <div class="brand-row">
-      <span class="brand">Azatoth 0.1.3 mini</span>
+      <span class="brand">Azatoth 0.1.4 mini</span>
       <span id="etat" class="badge wait">Chargement…</span>
       <div class="kb-group" title="Disposition clavier (Alt+Maj)">
         <button class="kb-btn active" data-kb="fr">FR</button>
@@ -19,6 +19,11 @@
       </div>
       <button id="btnAbout" class="icon-btn" title="À propos">?</button>
     </div>
+    <div class="nav-row">
+      <button id="btnDisc" class="btn secondary nav-btn" title="Ouvrir l'historique des discussions">Discussions <span id="discCount" class="pill-n">0</span></button>
+      <button id="btnMem" class="btn secondary nav-btn" title="Mémoire de contexte de l'IA">Mémoire</button>
+      <button id="btnNewTop" class="btn ghost nav-btn" title="Démarrer une nouvelle discussion">+ Nouvelle</button>
+    </div>
     <div class="proj-row">
       <input id="nomApp" type="text" placeholder="Nom de l'application" maxlength="64" spellcheck="false">
       <button id="btnTester" class="btn secondary" disabled title="Ouvrir l'application dans une fenêtre">Tester</button>
@@ -26,11 +31,39 @@
     </div>
   </header>
 
+  <section id="drawerDisc" class="drawer" hidden>
+    <div class="drawer-head">
+      <strong>Discussions</strong>
+      <button id="btnDiscNew" class="btn primary sm">+ Nouvelle</button>
+      <button id="btnDiscClose" class="icon-btn" title="Fermer">×</button>
+    </div>
+    <div id="discList" class="disc-list"></div>
+    <details id="archDetails" class="arch-section">
+      <summary>Archivées (<span id="archCount">0</span>)</summary>
+      <div id="archList" class="disc-list"></div>
+    </details>
+  </section>
+
+  <section id="drawerMem" class="drawer" hidden>
+    <div class="drawer-head">
+      <strong>Mémoire de l'IA</strong>
+      <button id="btnMemClose" class="icon-btn" title="Fermer">×</button>
+    </div>
+    <p class="mem-hint">
+      Mémoire de contexte (plafonnée à ~300 jetons), rappelée au début de chaque discussion. Il ne s'agit pas d'un réentraînement du modèle.
+    </p>
+    <textarea id="memText" rows="5" maxlength="1200" placeholder="Ex. : Mon prénom est José. Je préfère les thèmes sombres et les interfaces en français."></textarea>
+    <div class="mem-foot">
+      <span id="memStats" class="muted">~0 / 300 jetons</span>
+      <button id="btnMemSave" class="btn primary sm">Enregistrer</button>
+    </div>
+  </section>
+
   <main id="messages" class="messages">
     <div class="msg assistant">
       <div class="bulle">
-        Bonjour ! Décris l'application HTML/CSS/JS que tu veux créer en français (par exemple : « Crée un chronomètre avec boutons démarrer, pause et zéro »).<br>
-        Tu pourras ensuite cliquer sur <b>Tester</b>, <b>Enregistrer</b> sur le Bureau (Ctrl+S) ou <b>Copier</b> le code vers Lite XL.
+        Bonjour ! Décris l'application HTML/CSS/JS que tu veux créer en français, ou pose une question.<br>
+        Tes discussions sont enregistrées automatiquement et la recherche locale aide l'IA sans la ralentir.
       </div>
     </div>
   </main>
@@ -49,12 +82,13 @@
 
 <div id="aboutModal" class="modal" hidden>
   <div class="modal-card">
-    <h3>Azatoth 0.1.3 mini</h3>
+    <h3>Azatoth 0.1.4 mini</h3>
     <p>Système autonome hors ligne pour créer des applications web HTML/CSS/JS sur PC avec 2 Go de RAM.</p>
     <ul>
       <li>Base : Void Linux (glibc) + IceWM</li>
-      <li>Moteur IA : llama.cpp (local)</li>
+      <li>Moteur IA : llama.cpp (local, cache de préfixe KV)</li>
       <li>Modèle : LFM3 1.7B Frontend Coder heretic (Q4_K_M)</li>
+      <li>Mémoire : discussions persistantes, recherche BM25, bibliothèque de code</li>
       <li>Mode : 100 % hors ligne (aucune connexion Internet)</li>
       <li>Éditeur : Lite XL · Presse-papier : Parcellite</li>
       <li>Raccourcis : Ctrl+S enregistrer · Alt+Maj clavier</li>

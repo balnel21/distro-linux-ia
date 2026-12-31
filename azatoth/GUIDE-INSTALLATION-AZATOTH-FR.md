@@ -1,8 +1,10 @@
-# Guide d'installation — Azatoth 0.1.3 mini
+# Guide d'installation — Azatoth 0.1.4 mini
 
-**Azatoth 0.1.3 mini** est un système Linux minimaliste (Void Linux + IceWM) avec une IA de programmation web en français (**LFM3 1.7B Frontend Coder heretic**, moteur `llama.cpp`), fonctionnant **100 % hors ligne** et conçu pour tourner sur un PC équipé de **2 Go de RAM** (avec zram).
+**Azatoth 0.1.4 mini** est un système Linux minimaliste (Void Linux + IceWM) avec une IA de programmation web en français (**LFM3 1.7B Frontend Coder heretic**, moteur `llama.cpp`), fonctionnant **100 % hors ligne** et conçu pour tourner sur un PC équipé de **2 Go de RAM** (avec zram).
 
 ## Ce qu'il te faut
+
+> Voir aussi la [Configuration matérielle requise (FR)](CONFIG-REQUISE-AZATOTH-FR.md) détaillée avec les vitesses IA mesurées.
 
 - Un PC **64 bits (x86_64)** avec au moins **2 Go de RAM** (BIOS ou UEFI).
 - Une clé USB d'au moins **4 Go** (8 Go ou 16 Go conseillé avec persistance). **Tout le contenu de la clé sera effacé.**
@@ -10,17 +12,17 @@
 
 ## 1. Télécharger et vérifier l'ISO
 
-Sur la page de la release [azatoth-0.1.3-mini](https://github.com/balnel21/distro-linux-ia/releases/tag/azatoth-0.1.3-mini) (ou sur MEGA), télécharge :
+Sur la page de la release [azatoth-0.1.4-mini](https://github.com/balnel21/distro-linux-ia/releases/tag/azatoth-0.1.4-mini) (ou sur MEGA), télécharge :
 
-- `azatoth-0.1.3-mini.iso` (~1,7 Go — fichier unique, pas besoin de réassemblage)
-- `azatoth-0.1.3-mini.iso.sha256`
-- (Optionnel sous Windows) `verifier-azatoth-0.1.3-mini.bat`
+- `azatoth-0.1.4-mini.iso` (~1,7 Go — fichier unique, pas besoin de réassemblage)
+- `azatoth-0.1.4-mini.iso.sha256`
+- (Optionnel sous Windows) `verifier-azatoth-0.1.4-mini.bat`
 
 Pour vérifier l'intégrité avant d'écrire la clé :
-- **Sous Windows** : mets `azatoth-0.1.3-mini.iso` et `verifier-azatoth-0.1.3-mini.bat` dans le même dossier, puis double-clique sur le `.bat`.
+- **Sous Windows** : mets `azatoth-0.1.4-mini.iso` et `verifier-azatoth-0.1.4-mini.bat` dans le même dossier, puis double-clique sur le `.bat`.
 - **Sous Linux / macOS** :
   ```bash
-  sha256sum -c azatoth-0.1.3-mini.iso.sha256
+  sha256sum -c azatoth-0.1.4-mini.iso.sha256
   ```
 
 ## 2. Écrire l'ISO sur une clé USB avec Rufus
@@ -29,7 +31,7 @@ Pour vérifier l'intégrité avant d'écrire la clé :
 
 1. Télécharge **Rufus** sur https://rufus.ie et lance-le.
 2. Choisis ta clé USB dans **Périphérique**.
-3. Clique sur **SÉLECTION** et choisis `azatoth-0.1.3-mini.iso`.
+3. Clique sur **SÉLECTION** et choisis `azatoth-0.1.4-mini.iso`.
 4. Clique sur **DÉMARRER** et choisis **Écrire en mode image DD** (ou ISO).
 5. Attends la fin. En mode simple, tes projets sont effacés à l'arrêt du PC.
 
@@ -37,7 +39,7 @@ Pour vérifier l'intégrité avant d'écrire la clé :
 
 Pour conserver tes applications, documents, corbeille et choix de clavier après redémarrage depuis la clé USB :
 
-1. Écris d'abord `azatoth-0.1.3-mini.iso` sur la clé USB avec Rufus (en mode DD).
+1. Écris d'abord `azatoth-0.1.4-mini.iso` sur la clé USB avec Rufus (en mode DD).
 2. Dans l'espace non alloué restant sur la clé USB (via *Gestion des disques* sous Windows ou *GParted* sous Linux), crée une nouvelle partition **FAT32** ou **ext4** portant le nom de volume (label) exact : **`AZATOTH_DATA`**.
    - *Alternative sans partitionnement (en mode ISO)* : crée un fichier image ext4 nommé `azatoth-persist.img` à la racine de la clé USB.
 3. Au démarrage, Azatoth détecte automatiquement `AZATOTH_DATA` (ou `azatoth-persist.img`) et y enregistre tout le dossier `Projets` (applications, `Documents`, `Corbeille`, clavier).
@@ -47,8 +49,8 @@ Pour conserver tes applications, documents, corbeille et choix de clavier après
 1. Redémarre le PC et ouvre le menu de démarrage (souvent **F12**, **F8**, **F11**, **Échap** ou **F2** selon le constructeur).
 2. Sélectionne ta clé USB (compatible **BIOS** et **UEFI** ; désactive *Secure Boot* si nécessaire).
 3. Au menu de démarrage :
-   - **Azatoth 0.1.3 mini** : démarre directement sur le bureau IceWM avec l'IA prête sur le tiers gauche de l'écran.
-   - **Installer Azatoth 0.1.3 mini sur ce PC** : lance directement l'installateur sur disque.
+   - **Azatoth 0.1.4 mini** : démarre directement sur le bureau IceWM avec l'IA prête sur le tiers gauche de l'écran.
+   - **Installer Azatoth 0.1.4 mini sur ce PC** : lance directement l'installateur sur disque.
 
 ## 4. Installer Azatoth sur le disque dur (deux modes)
 
@@ -56,7 +58,7 @@ Tu peux lancer l'installateur depuis le menu de démarrage ou en double-cliquant
 
 1. **Installer à côté de Windows (double démarrage)** :
    - Réduit automatiquement la partition Windows (NTFS) pour faire de la place à Azatoth (minimum 8 Go, conseillé 20 Go).
-   - Installe GRUB avec une entrée **Azatoth 0.1.3 mini** et une entrée **Windows**.
+   - Installe GRUB avec une entrée **Azatoth 0.1.4 mini** et une entrée **Windows**.
    - *Important* : avant d'installer à côté de Windows, fais une sauvegarde et arrête Windows complètement (désactive le *Démarrage rapide* et BitLocker). Au premier redémarrage sur Windows, Windows peut lancer un contrôle de disque (`chkdsk`) : c'est normal, tes fichiers sont intacts.
 2. **Utiliser tout le disque** :
    - Efface tout le disque cible et installe Azatoth seul (compatible BIOS et UEFI).
@@ -79,3 +81,11 @@ Identifiant par défaut après installation : utilisateur `ia`, mot de passe `li
 - Testé uniquement en machine virtuelle (QEMU, 2 Go RAM, BIOS et UEFI), pas encore testé sur matériel réel.
 - La reprise après mise en veille prolongée (`zzz -Z`) sur système installé est configurée automatiquement par l'installateur, mais n'a pas encore été testée de bout en bout dans QEMU.
 - Après une installation à côté de Windows, Windows peut lancer `chkdsk` au premier démarrage.
+
+
+## Nouveautés d'Azatoth 0.1.4 mini
+
+- **Historique des discussions** : chaque discussion est enregistrée automatiquement dans `/home/ia/Projets/.discussions/` (persistant sur clé USB `AZATOTH_DATA` ou disque installé). Tiroir **Discussions** dans la fenêtre IA : Nouvelle, Ouvrir, Renommer, Archiver, Supprimer (vers la Corbeille).
+- **Mémoire de contexte** : bouton **+ Ajouter à la mémoire** sur chaque message et panneau **Mémoire** (`/home/ia/Projets/.memoire.txt`, plafonné à ~300 jetons). Mémoire de contexte uniquement (pas de réentraînement).
+- **Recherche locale BM25 & Bibliothèque de code** : retrouve en moins d'1 ms les 1 à 2 extraits utiles des anciennes discussions ou applis enregistrées (ex. *« refais une appli comme Compteur »*) sans surcoût de latence.
+- **Cache KV de préfixe & résumés en arrière-plan** : réutilisation du cache KV (`cache_prompt` + `--slot-save-path`) et résumés automatiques des discussions archivées quand l'IA est inactive (annulés dès que tu tapes).

@@ -1,4 +1,4 @@
-# Azatoth 0.1.3 mini — Notes techniques
+# Azatoth 0.1.4 mini — Notes techniques
 
 ## Architecture
 - **Base** : Void Linux glibc (`x86_64`), construit avec `void-mklive` (`mklive.sh` + `patch-mklive.py`), noyau `linux-lts`, ISO hybride BIOS (Syslinux) + UEFI (GRUB 2.12).
@@ -28,4 +28,4 @@ S'il est trouvé, il est monté dans `/mnt/persist`, `/mnt/persist/Projets` est 
 ```bash
 /workspace/azatoth/build.sh
 ```
-Produit `/workspace/livraison/azatoth-0.1.3-mini/azatoth-0.1.3-mini.iso` et son `.sha256`.
+Produit `/workspace/livraison/azatoth-0.1.4-mini/azatoth-0.1.4-mini.iso` et son `.sha256`.
