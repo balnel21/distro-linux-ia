@@ -13,7 +13,7 @@ HP=$((H - 28))
 while true; do
   /usr/local/bin/azatoth-view \
     --class AzatothIA \
-    --title "Azatoth 0.1.4 mini" \
+    --title "Azatoth 0.1.5 mini" \
     --no-close \
     --dock-left "$W3" \
     --geometry "${W3}x${HP}+0+0" \

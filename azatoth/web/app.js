@@ -1,4 +1,4 @@
-/* app.js — Interface chat Azatoth 0.1.4 mini
+/* app.js — Interface chat Azatoth 0.1.5 mini
  * Discussions persistantes, mémoire de contexte (~300 jetons), recherche BM25,
  * bibliothèque de code, cache KV de préfixe et résumés automatiques en arrière-plan.
  */
@@ -7,7 +7,7 @@
   const $ = (id) => document.getElementById(id);
 
   const BASE_SYSTEM_PROMPT = [
-    "Tu es l'assistant local d'Azatoth 0.1.4 mini (hors ligne, en français).",
+    "Tu es l'assistant local d'Azatoth 0.1.5 mini (hors ligne, en français).",
     "RÈGLES :",
     "1. Quand l'utilisateur demande une application, une page web ou du code HTML : réponds UNIQUEMENT par UN SEUL fichier HTML complet et autonome (<!DOCTYPE html> ... </html>), CSS dans <style>, JS dans <script>, sans fichiers externes ni explication autour, texte en français.",
     "2. Quand l'utilisateur pose une question simple ou discute sans demander d'application : réponds brièvement et directement en français en utilisant la mémoire et le contexte fournis."

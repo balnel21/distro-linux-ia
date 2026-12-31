@@ -1,6 +1,6 @@
-# Configuration matérielle requise — Azatoth 0.1.4 mini
+# Configuration matérielle requise — Azatoth 0.1.5 mini
 
-Ce document donne la configuration **minimale** et la configuration **recommandée** pour faire tourner **Azatoth 0.1.4 mini** (Void Linux + IceWM + `llama.cpp` + modèle `LFM3 1.7B Frontend Coder heretic Q4_K_M`), à partir de mesures réelles réalisées sur le système.
+Ce document donne la configuration **minimale** et la configuration **recommandée** pour faire tourner **Azatoth 0.1.5 mini** (Void Linux + IceWM + `llama.cpp` + modèle `LFM3 1.7B Frontend Coder heretic Q4_K_M`), à partir de mesures réelles réalisées sur le système.
 
 ---
 
@@ -12,7 +12,7 @@ Ce document donne la configuration **minimale** et la configuration **recommand�
 | **Mémoire vive (RAM)** | **2 Go** (zram activé automatiquement à 75 % de la RAM) | **4 Go à 8 Go** (aucun échange disque/zram, marge confortable) |
 | **Clé USB (mode live)** | **4 Go** (ISO de 1,7 Go + petite partition `AZATOTH_DATA`) | **8 Go à 16 Go** en USB 3.0 (lecture du modèle plus rapide + espace pour projets/discussions/cache KV) |
 | **Disque (si installé)** | **8 Go** minimum exigés par l'installateur (~6,0 Go occupés : système ~2,45 Go + modèle 1,05 Go + `/swapfile` 2,5 Go) | **20 Go** sur SSD (marge pour applications, documents, discussions et mises à jour) |
-| **Firmware** | BIOS hérité (Legacy/CSM) ou UEFI 64 bits (**Secure Boot désactivé** — GRUB Void non signé Microsoft) | UEFI 64 bits (**Secure Boot désactivé**) ou BIOS |
+| **Firmware** | BIOS hérité (Legacy/CSM) ou UEFI 64 bits (**Secure Boot compatible** via enregistrement unique de la clé MOK) | UEFI 64 bits (**Secure Boot activé** ou désactivé) ou BIOS |
 | **Carte graphique (GPU)** | Aucune carte dédiée requise : rendu logiciel Xorg/Mesa OK (1024×768 min.) | Carte intégrée Intel/AMD ou rendu logiciel (1280×800 ou 1920×1080) |
 | **Vitesse IA attendue** | **~5 à 6 tokens/s** en SSE4.2 (2 cœurs) → appli de ~800 tokens en **~2 min 30** *(~1,7 tok/s / ~8 min en x64 sans SSE4.2)* | **~15 à 25 tokens/s** en AVX2 (4 cœurs) → appli de ~800 tokens en **~35 à 55 s** |
 
@@ -50,4 +50,4 @@ Testé dans une machine virtuelle QEMU limitée à **2 048 Mo de RAM** (1 970 Mo
 
 - **Taille de l'ISO** : **1,7 Go** (1 795 162 112 octets).
 - **Installation sur disque** : `ia-installer` vérifie un minimum de **8 Go** (20 Go conseillés). L'installation complète occupe environ **6,0 Go** (rootfs ~2,45 Go + modèle 1,05 Go + fichier d'échange `/swapfile` de 2,5 Go pour la mise en veille prolongée).
-- **Firmware & Secure Boot** : démarrage testé et validé en **BIOS** (Syslinux) et **UEFI** (GRUB 2.12). Le binaire `BOOTX64.EFI` de Void Linux n'est pas signé par Microsoft (`shim` absent) : **désactive Secure Boot** dans le BIOS/UEFI pour démarrer en mode UEFI.
+- **Firmware & Secure Boot** : démarrage testé et validé en **BIOS** (Syslinux) et **UEFI** (GRUB 2.12). **Secure Boot pris en charge** via `shim` signé par Microsoft + enregistrement unique de la clé publique `ENROLL_THIS_KEY_IN_MOKMANAGER.cer` dans MokManager au premier démarrage (clé valable ensuite pour le mode live USB et le système installé). Le démarrage BIOS hérité et UEFI sans Secure Boot restent pleinement fonctionnels.

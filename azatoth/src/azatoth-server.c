@@ -1,4 +1,4 @@
-/* azatoth-server.c — Tiny multi-threaded C HTTP server for Azatoth 0.1.4 mini
+/* azatoth-server.c — Tiny multi-threaded C HTTP server for Azatoth 0.1.5 mini
  * Zero external dependencies (glibc + pthread + libm). No Python needed.
  * Includes: discussions persistence, AI context memory, fast BM25 retrieval + code library,
  * and llama-server slot KV cache save/restore proxy.
@@ -951,7 +951,7 @@ static void handle_client(int fd) {
         int has_cache = (access(cp, R_OK) == 0);
         char out[320];
         snprintf(out, sizeof(out),
-            "{\"ready\":%s,\"version\":\"Azatoth 0.1.4 mini\",\"model\":\"LFM3 1.7B Frontend Coder\",\"keyboard\":\"%s\",\"cacheExists\":%s}",
+            "{\"ready\":%s,\"version\":\"Azatoth 0.1.5 mini\",\"model\":\"LFM3 1.7B Frontend Coder\",\"keyboard\":\"%s\",\"cacheExists\":%s}",
             ready ? "true" : "false", kb, has_cache ? "true" : "false");
         send_json(fd, 200, out);
     } else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/chat") == 0) {

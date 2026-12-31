@@ -1,4 +1,4 @@
-/* azatoth-view.c — Lightweight GTK+3 + WebKit2GTK-4.1 window viewer for Azatoth 0.1.4 mini */
+/* azatoth-view.c — Lightweight GTK+3 + WebKit2GTK-4.1 window viewer for Azatoth 0.1.5 mini */
 #include <gtk/gtk.h>
 #include <gdk/gdkx.h>
 #include <webkit2/webkit2.h>
@@ -61,7 +61,7 @@ static void parse_geometry(const char *geom) {
 
 int main(int argc, char **argv) {
     const char *wm_class = "AzatothApp";
-    const char *title = "Azatoth 0.1.4 mini";
+    const char *title = "Azatoth 0.1.5 mini";
     const char *url = "http://127.0.0.1:8765/";
 
     for (int i = 1; i < argc; i++) {

@@ -1,4 +1,4 @@
-# Azatoth 0.1.4 mini — Notes techniques
+# Azatoth 0.1.5 mini — Notes techniques
 
 ## Architecture
 - **Base** : Void Linux glibc (`x86_64`), construit avec `void-mklive` (`mklive.sh` + `patch-mklive.py`), noyau `linux-lts`, ISO hybride BIOS (Syslinux) + UEFI (GRUB 2.12).
@@ -28,4 +28,11 @@ S'il est trouvé, il est monté dans `/mnt/persist`, `/mnt/persist/Projets` est 
 ```bash
 /workspace/azatoth/build.sh
 ```
-Produit `/workspace/livraison/azatoth-0.1.4-mini/azatoth-0.1.4-mini.iso` et son `.sha256`.
+Produit `/workspace/livraison/azatoth-0.1.5-mini/azatoth-0.1.5-mini.iso` et son `.sha256`.
+
+## Secure Boot (UEFI)
+- **Chaîne de confiance** : `shimx64.efi.signed` (Debian 16.1, signé Microsoft UEFI CA 2011 + 2023) → `grubx64.efi` (GRUB 2.12 autonome avec section `.sbat` niveau `grub,7` et modules intégrés, signé par la clé MOK Azatoth) → `vmlinuz` (noyau Void `linux-lts` signé par la clé MOK Azatoth).
+- **Clés MOK** : stockées hors du dépôt Git dans `/workspace/azatoth-keys/` (`azatoth-mok.key` privée en 0600, `azatoth-mok.crt`, `ENROLL_THIS_KEY_IN_MOKMANAGER.cer`). Seul le certificat public `ENROLL_THIS_KEY_IN_MOKMANAGER.cer` est inclus dans le dépôt, l'ISO et la partition EFI.
+- **Premier démarrage Secure Boot** : `shim` lance `mmx64.efi` (MokManager, signé Debian). L'utilisateur sélectionne *Enroll key from disk* → `ENROLL_THIS_KEY_IN_MOKMANAGER.cer` → *Continue* → *Yes* → *Reboot*. Une fois enregistrée en NVRAM, la clé est valable pour la clé USB et pour l'installation sur disque.
+- **Modules noyau** : le noyau Void `linux-lts` n'active pas `CONFIG_MODULE_SIG_FORCE` ni le lockdown forcé en Secure Boot ; les modules noyau se chargent normalement sans re-signature individuelle.
+- **Système installé** : `ia-installer` déploie `shimx64.efi`, `mmx64.efi`, `grubx64.efi` autonome signé et `ENROLL_THIS_KEY_IN_MOKMANAGER.cer` dans `/boot/efi/EFI/azatoth/` (et `/boot/efi/EFI/BOOT/` en mode complet), et enregistre l'entrée NVRAM `Azatoth` via `efibootmgr`. Le système étant 100 % hors ligne, le noyau signé n'est pas remplacé.

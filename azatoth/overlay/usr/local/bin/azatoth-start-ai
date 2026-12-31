@@ -1,6 +1,6 @@
 #!/bin/sh
 # Démarre llama-server en local uniquement (127.0.0.1:8080)
-# Azatoth 0.1.4 mini : cache de préfixe KV (-np 1 --cache-ram 64 --slot-save-path)
+# Azatoth 0.1.5 mini : cache de préfixe KV (-np 1 --cache-ram 64 --slot-save-path)
 MODEL=""
 for p in \
   /opt/azatoth/models/LFM3-1.7B-OPUS55-FRONTEND-CODER-heretic-Q4_K_M.gguf \

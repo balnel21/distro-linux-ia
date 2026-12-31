@@ -1,5 +1,5 @@
 #!/bin/bash
-# Installateur d'Azatoth 0.1.4 mini (Void Linux) sur le disque dur.
+# Installateur d'Azatoth 0.1.5 mini (Void Linux) sur le disque dur.
 #   sudo ia-installer                 mode interactif (menu en français)
 #   sudo ia-installer --full /dev/sda --yes
 #   sudo ia-installer --alongside /dev/sda --size 20 --yes
@@ -49,7 +49,7 @@ choose_disk() {
 
 interactive_menu() {
   echo "==============================================="
-  echo "   Installer Azatoth 0.1.4 mini sur ce PC"
+  echo "   Installer Azatoth 0.1.5 mini sur ce PC"
   echo "==============================================="
   echo "Micrologiciel détecté : $FIRMWARE"
   echo
@@ -175,7 +175,7 @@ prepare_alongside() {
 }
 
 copy_system() {
-  say "Copie du système Azatoth 0.1.4 mini (quelques minutes)"
+  say "Copie du système Azatoth 0.1.5 mini (quelques minutes)"
   mkdir -p "$T"
   mount "$ROOT" "$T" || die "montage de $ROOT impossible"
   if [ -n "$ESP" ]; then
@@ -299,7 +299,7 @@ EOF
   cat > "$T/etc/default/grub" <<EOF
 GRUB_DEFAULT=0
 GRUB_TIMEOUT=5
-GRUB_DISTRIBUTOR="Azatoth 0.1.4 mini"
+GRUB_DISTRIBUTOR="Azatoth 0.1.5 mini"
 GRUB_CMDLINE_LINUX_DEFAULT="loglevel=4 quiet vconsole.keymap=fr locale.LANG=fr_FR.UTF-8 $resume_args"
 GRUB_CMDLINE_LINUX=""
 EOF
@@ -344,9 +344,27 @@ WIN
   fi
 
   if [ "$FIRMWARE" = uefi ]; then
-    chroot "$T" grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=Azatoth --recheck || die "grub-install UEFI a échoué"
-    if [ "$MODE" = full ] || [ ! -f "$T/boot/efi/EFI/BOOT/BOOTX64.EFI" ]; then
-      chroot "$T" grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=Azatoth --removable --recheck || true
+    local sb_dir="$T/usr/share/azatoth/secureboot"
+    mkdir -p "$T/boot/efi/EFI/azatoth" "$T/boot/efi/EFI/BOOT" "$T/boot/grub"
+    if [ -f "$sb_dir/shimx64.efi" ] && [ -f "$sb_dir/grubx64.efi" ]; then
+      cp -f "$sb_dir/shimx64.efi" "$T/boot/efi/EFI/azatoth/shimx64.efi"
+      cp -f "$sb_dir/mmx64.efi" "$T/boot/efi/EFI/azatoth/mmx64.efi"
+      cp -f "$sb_dir/grubx64.efi" "$T/boot/efi/EFI/azatoth/grubx64.efi"
+      cp -f "$sb_dir/ENROLL_THIS_KEY_IN_MOKMANAGER.cer" "$T/boot/efi/EFI/azatoth/ENROLL_THIS_KEY_IN_MOKMANAGER.cer"
+      cp -f "$sb_dir/ENROLL_THIS_KEY_IN_MOKMANAGER.cer" "$T/boot/efi/ENROLL_THIS_KEY_IN_MOKMANAGER.cer"
+      if [ "$MODE" = full ] || [ ! -f "$T/boot/efi/EFI/BOOT/BOOTX64.EFI" ]; then
+        cp -f "$sb_dir/shimx64.efi" "$T/boot/efi/EFI/BOOT/BOOTX64.EFI"
+        cp -f "$sb_dir/mmx64.efi" "$T/boot/efi/EFI/BOOT/mmx64.efi"
+        cp -f "$sb_dir/grubx64.efi" "$T/boot/efi/EFI/BOOT/grubx64.efi"
+      fi
+      local esp_partnum
+      esp_partnum=$(cat "/sys/class/block/$(basename "$ESP")/partition" 2>/dev/null || echo 1)
+      chroot "$T" efibootmgr -c -d "$DISK" -p "$esp_partnum" -L "Azatoth" -l '\EFI\azatoth\shimx64.efi' 2>/dev/null || true
+    else
+      chroot "$T" grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=Azatoth --recheck || die "grub-install UEFI a échoué"
+      if [ "$MODE" = full ] || [ ! -f "$T/boot/efi/EFI/BOOT/BOOTX64.EFI" ]; then
+        chroot "$T" grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=Azatoth --removable --recheck || true
+      fi
     fi
   else
     chroot "$T" grub-install --target=i386-pc --recheck "$DISK" || die "grub-install BIOS a échoué"
@@ -364,7 +382,7 @@ finish() {
   echo "Tu peux redémarrer et retirer la clé USB."
   echo "Connexion : utilisateur ia, mot de passe live."
   if [ "$MODE" = alongside ]; then
-    echo "Au démarrage, le menu GRUB propose Azatoth 0.1.4 mini et Windows."
+    echo "Au démarrage, le menu GRUB propose Azatoth 0.1.5 mini et Windows."
   fi
 }
 

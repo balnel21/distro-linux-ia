@@ -1,6 +1,6 @@
-# System Requirements — Azatoth 0.1.4 mini
+# System Requirements — Azatoth 0.1.5 mini
 
-This document specifies the **minimum** and **recommended** hardware requirements for **Azatoth 0.1.4 mini** (Void Linux + IceWM + `llama.cpp` + `LFM3 1.7B Frontend Coder heretic Q4_K_M`), based on actual measurements.
+This document specifies the **minimum** and **recommended** hardware requirements for **Azatoth 0.1.5 mini** (Void Linux + IceWM + `llama.cpp` + `LFM3 1.7B Frontend Coder heretic Q4_K_M`), based on actual measurements.
 
 ---
 
@@ -12,7 +12,7 @@ This document specifies the **minimum** and **recommended** hardware requirement
 | **RAM** | **2 GB** (zram enabled automatically at 75% of RAM) | **4 GB to 8 GB** (zero swap pressure, ample headroom) |
 | **USB stick (live mode)** | **4 GB** (1.7 GB ISO + small `AZATOTH_DATA` persistence partition) | **8 GB to 16 GB** USB 3.0 (faster model reads + room for projects, discussions & KV cache) |
 | **Disk (installed)** | **8 GB** minimum enforced by the installer (~6.0 GB used: ~2.45 GB rootfs + 1.05 GB model + 2.5 GB `/swapfile`) | **20 GB** SSD (headroom for apps, documents, discussions & updates) |
-| **Firmware** | Legacy BIOS (CSM) or 64-bit UEFI (**Secure Boot disabled** — Void GRUB EFI is unsigned) | 64-bit UEFI (**Secure Boot disabled**) or BIOS |
+| **Firmware** | Legacy BIOS (CSM) or 64-bit UEFI (**Secure Boot supported** via one-time MOK key enrollment) | 64-bit UEFI (**Secure Boot enabled** or disabled) or Legacy BIOS |
 | **GPU** | None required: Xorg/Mesa software rendering works fine (1024×768 min.) | Integrated Intel/AMD GPU or software rendering (1280×800 or 1920×1080) |
 | **Expected AI speed** | **~5–6 tok/s** on SSE4.2 (2 cores) → ~800-token app in **~2m 30s** *(~1.7 tok/s / ~8 min on x64 without SSE4.2)* | **~15–25 tok/s** on AVX2 (4 cores) → ~800-token app in **~35–55 s** |
 
