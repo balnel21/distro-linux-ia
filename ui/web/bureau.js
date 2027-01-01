@@ -236,7 +236,7 @@
     $("code-html").value = d.html || ""; $("code-css").value = d.css || ""; $("code-js").value = d.js || "";
     $("nomProjet").value = p.nom;
     ["code-html", "code-css", "code-js"].forEach((id) => $(id).dispatchEvent(new Event("input")));
-    $("btnApercu").click();
+    if (window.AtelierApp && window.AtelierApp.selectionnerCible) window.AtelierApp.selectionnerCible(p.nom);
   }
   async function modifier(p) {
     appliquerRepli(false);
@@ -274,13 +274,12 @@
     await chargerListe(); majTaches();
     toast("« " + p.nom + " » supprimée");
   }
-  function exporter(p) {
-    if (!p.local) { window.location.href = "/api/export/" + encodeURIComponent(p.nom); return; }
-    contenuLocal(p).then((d) => {
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(new Blob([docLocal(d || {}, p.nom)], { type: "text/html" }));
-      a.download = p.nom + ".html"; a.click();
-    });
+  async function exporter(p) {
+    let d = null;
+    if (!p.local) { try { const r = await fetch("/api/projets/" + encodeURIComponent(p.nom)); if (r.ok) d = await r.json(); } catch (e) {} }
+    if (!d) d = await contenuLocal(p);
+    if (d && window.exporterProjetServeur) { window.exporterProjetServeur(p.nom, d); return; }
+    toast("Application introuvable");
   }
 
   window.Bureau = { lancer, chargerListe, supprimer, renommer, modifier, exporter, toast, fermerActive,

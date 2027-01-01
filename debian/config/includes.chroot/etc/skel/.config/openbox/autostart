@@ -1,5 +1,5 @@
 #!/bin/sh
-# 0.1.6 : CopyQ (presse-papiers)
+# 0.1.6.1 : CopyQ (presse-papiers)
 (sleep 3; copyq >/dev/null 2>&1 &) &
 
 # Démarre l'Atelier IA Code en plein écran (jamais fermable : relancé automatiquement)
@@ -7,45 +7,10 @@
   i=0
   while [ $i -lt 300 ]; do
     if curl -s -o /dev/null http://127.0.0.1:8765/ ; then break; fi
-    sleep 0.3; i=$((i+1))
+    sleep 0.25; i=$((i+1))
   done
   while true; do
     firefox-esr --no-remote --profile "$HOME/.mozilla/ia-atelier" --class ia-atelier --kiosk http://127.0.0.1:8765/ >/dev/null 2>&1
     sleep 1
   done
-) &
-
-# 0.1.6 : pré-chargement discret du Testeur de code pour un lancement instantané sur clé USB 2.0
-(
-  mem_kb=$(awk '/^MemTotal:/{print $2}' /proc/meminfo 2>/dev/null || echo 0)
-  if [ "$mem_kb" -ge 3400000 ]; then
-    i=0
-    while [ $i -lt 300 ]; do
-      if curl -s -o /dev/null http://127.0.0.1:8765/ ; then break; fi
-      sleep 0.5; i=$((i+1))
-    done
-    sleep 10
-    if ! xdotool search --name "^Testeur de code" >/dev/null 2>&1; then
-      mkdir -p "$HOME/.mozilla/testeur-code"
-      firefox-esr --no-remote --profile "$HOME/.mozilla/testeur-code" --class TesteurCode http://127.0.0.1:8765/testeur.html >/dev/null 2>&1 &
-      j=0
-      hidden=0
-      while [ $j -lt 90 ]; do
-        wids=$(xdotool search --onlyvisible --name "Testeur de code" 2>/dev/null)
-        if [ -n "$wids" ]; then
-          for wid in $wids; do
-            xdotool windowunmap "$wid" 2>/dev/null || true
-          done
-          hidden=1
-          break
-        fi
-        sleep 0.5; j=$((j+1))
-      done
-      # Redonne le focus à l'Atelier IA
-      if [ "$hidden" = "1" ]; then
-        awid=$(xdotool search --onlyvisible --name "Atelier IA Code" 2>/dev/null | head -n1)
-        [ -n "$awid" ] && xdotool windowactivate "$awid" 2>/dev/null || true
-      fi
-    fi
-  fi
 ) &

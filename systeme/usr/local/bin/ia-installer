@@ -184,8 +184,8 @@ copy_system() {
   if [ -n "$ESP" ]; then mkdir -p "$T/boot/efi"; mount "$ESP" "$T/boot/efi" || die "montage EFI impossible"; fi
   unsquashfs -f -d "$T" "$MEDIUM/live/filesystem.squashfs" || die "copie du système échouée"
   say "Copie du modèle d'IA"
-  mkdir -p "$T/opt/ollama/models"
-  cp -a "$MEDIUM/modeles/." "$T/opt/ollama/models/" || die "copie du modèle échouée"
+  mkdir -p "$T/opt/modeles"
+  cp -a "$MEDIUM/modeles/." "$T/opt/modeles/" || die "copie des modèles échouée"
 }
 
 configure_target() {
@@ -205,7 +205,7 @@ configure_target() {
   chroot "$T" usermod -aG autologin ia || true
   mkdir -p "$T/home/ia/Projets"
   chroot "$T" chown -R ia:ia /home/ia
-  chroot "$T" chown -R ollama:ollama /opt/ollama
+  chroot "$T" chmod -R a+rX /opt/modeles /opt/llama
   sed -i -e 's/^NODM_ENABLED=.*/NODM_ENABLED=true/' -e 's/^NODM_USER=.*/NODM_USER=ia/' "$T/etc/default/nodm"
   echo "mini-ia-code" > "$T/etc/hostname"
   local ru eu
@@ -220,9 +220,11 @@ configure_target() {
 
   say "Installation du chargeur de démarrage GRUB ($FIRMWARE)"
   # /etc/default/grub peut être absent (paquet grub2-common seul) : on le crée.
-  [ -f "$T/etc/default/grub" ] || printf 'GRUB_DEFAULT=0\nGRUB_TIMEOUT=5\nGRUB_DISTRIBUTOR="Mini IA Code"\nGRUB_CMDLINE_LINUX_DEFAULT=""\nGRUB_CMDLINE_LINUX=""\n' > "$T/etc/default/grub"
+  [ -f "$T/etc/default/grub" ] || printf 'GRUB_DEFAULT=0\nGRUB_TIMEOUT=5\nGRUB_DISTRIBUTOR="Mini IA Code"\nGRUB_CMDLINE_LINUX_DEFAULT="quiet loglevel=2 udev.log_level=3"\nGRUB_CMDLINE_LINUX=""\n' > "$T/etc/default/grub"
   sed -i 's/^GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR="Mini IA Code"/' "$T/etc/default/grub"
   grep -q '^GRUB_DISTRIBUTOR=' "$T/etc/default/grub" || echo 'GRUB_DISTRIBUTOR="Mini IA Code"' >> "$T/etc/default/grub"
+  sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT=.*/GRUB_CMDLINE_LINUX_DEFAULT="quiet loglevel=2 udev.log_level=3"/' "$T/etc/default/grub"
+  grep -q '^GRUB_CMDLINE_LINUX_DEFAULT=' "$T/etc/default/grub" || echo 'GRUB_CMDLINE_LINUX_DEFAULT="quiet loglevel=2 udev.log_level=3"' >> "$T/etc/default/grub"
   if [ "$MODE" = alongside ]; then
     sed -i 's/^GRUB_DISABLE_OS_PROBER=.*/GRUB_DISABLE_OS_PROBER=false/' "$T/etc/default/grub"
     grep -q '^GRUB_DISABLE_OS_PROBER=false' "$T/etc/default/grub" || echo 'GRUB_DISABLE_OS_PROBER=false' >> "$T/etc/default/grub"
@@ -256,15 +258,57 @@ WIN
     chmod 755 "$T/etc/grub.d/31_windows_mini_ia"
   fi
   if [ "$FIRMWARE" = uefi ]; then
-    chroot "$T" grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=MiniIACode --recheck || die "grub-install UEFI a échoué"
+    # 0.1.6.1 : GRUB signé par Debian + shim signé par Microsoft, pour démarrer avec Secure Boot activé
+    if [ "$MODE" = full ]; then
+      chroot "$T" grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=MiniIACode --uefi-secure-boot --recheck || die "grub-install UEFI a échoué"
+      # Copie de secours pour les micrologiciels qui démarrent EFI/BOOT/BOOTX64.EFI
+      mkdir -p "$T/boot/efi/EFI/BOOT"
+      cp -f "$T/boot/efi/EFI/MiniIACode/shimx64.efi" "$T/boot/efi/EFI/BOOT/BOOTX64.EFI" 2>/dev/null || true
+      cp -f "$T/boot/efi/EFI/MiniIACode/grubx64.efi" "$T/boot/efi/EFI/BOOT/grubx64.efi" 2>/dev/null || true
+      cp -f "$T/boot/efi/EFI/MiniIACode/mmx64.efi" "$T/boot/efi/EFI/BOOT/mmx64.efi" 2>/dev/null || true
+      # grub.cfg à côté du GRUB de secours : sans lui, EFI/BOOT/BOOTX64.EFI tombe dans le shell GRUB
+      # (cas des micrologiciels sans entrée NVRAM « MiniIACode »)
+      if [ -f "$T/boot/efi/EFI/MiniIACode/grub.cfg" ]; then
+        cp -f "$T/boot/efi/EFI/MiniIACode/grub.cfg" "$T/boot/efi/EFI/BOOT/grub.cfg" || die "copie de grub.cfg vers EFI/BOOT impossible"
+      else
+        die "EFI/MiniIACode/grub.cfg introuvable après grub-install"
+      fi
+    else
+      # À côté de Windows : ne pas toucher à EFI/BOOT (utilisé par Windows), entrée NVRAM seulement
+      chroot "$T" grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=MiniIACode --uefi-secure-boot --no-extra-removable --recheck || die "grub-install UEFI a échoué"
+    fi
   else
     chroot "$T" grub-install --target=i386-pc --recheck "$DISK" || die "grub-install BIOS a échoué"
   fi
   chroot "$T" update-grub || die "update-grub a échoué"
+  if [ "$FIRMWARE" = uefi ]; then
+    # 0.1.6.1 : créer l'entrée de démarrage « MiniIACode » si les variables UEFI sont accessibles.
+    # (/sys est monté sans ses sous-montages : efivarfs peut manquer dans le chroot)
+    EFIVARS_MONTE=0
+    if [ -d /sys/firmware/efi ] && [ -z "$(ls -A "$T/sys/firmware/efi/efivars" 2>/dev/null)" ]; then
+      mkdir -p "$T/sys/firmware/efi/efivars"
+      if mount -t efivarfs efivarfs "$T/sys/firmware/efi/efivars" 2>/dev/null || mount --bind /sys/firmware/efi/efivars "$T/sys/firmware/efi/efivars" 2>/dev/null; then
+        EFIVARS_MONTE=1
+      fi
+    fi
+    if [ -d /sys/firmware/efi ] && [ -n "$(ls -A "$T/sys/firmware/efi/efivars" 2>/dev/null)" ]; then
+      esp_num=$(cat "/sys/class/block/$(basename "$ESP")/partition" 2>/dev/null || echo 1)
+      if chroot "$T" efibootmgr 2>/dev/null | grep -q 'MiniIACode'; then
+        echo "Entrée de démarrage UEFI « MiniIACode » présente."
+      elif chroot "$T" efibootmgr -c -d "$DISK" -p "$esp_num" -L "MiniIACode" -l '\EFI\MiniIACode\shimx64.efi' >/dev/null 2>&1; then
+        echo "Entrée de démarrage UEFI « MiniIACode » créée."
+      else
+        echo "Entrée de démarrage UEFI non créée (le démarrage de secours EFI/BOOT sera utilisé)."
+      fi
+    else
+      echo "Variables UEFI non accessibles : pas d'entrée NVRAM, démarrage par EFI/BOOT."
+    fi
+  fi
 }
 
 finish() {
   sync
+  [ "${EFIVARS_MONTE:-0}" = 1 ] && umount "$T/sys/firmware/efi/efivars" 2>/dev/null || true
   for m in dev/pts dev proc sys run; do umount "$T/$m" 2>/dev/null || true; done
   [ -n "$ESP" ] && umount "$T/boot/efi" 2>/dev/null || true
   umount "$T" 2>/dev/null || true

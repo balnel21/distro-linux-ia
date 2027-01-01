@@ -258,7 +258,7 @@ WIN
     chmod 755 "$T/etc/grub.d/31_windows_mini_ia"
   fi
   if [ "$FIRMWARE" = uefi ]; then
-    # 0.1.6 : GRUB signé par Debian + shim signé par Microsoft, pour démarrer avec Secure Boot activé
+    # 0.1.6.1 : GRUB signé par Debian + shim signé par Microsoft, pour démarrer avec Secure Boot activé
     if [ "$MODE" = full ]; then
       chroot "$T" grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=MiniIACode --uefi-secure-boot --recheck || die "grub-install UEFI a échoué"
       # Copie de secours pour les micrologiciels qui démarrent EFI/BOOT/BOOTX64.EFI
@@ -282,7 +282,7 @@ WIN
   fi
   chroot "$T" update-grub || die "update-grub a échoué"
   if [ "$FIRMWARE" = uefi ]; then
-    # 0.1.6 : créer l'entrée de démarrage « MiniIACode » si les variables UEFI sont accessibles.
+    # 0.1.6.1 : créer l'entrée de démarrage « MiniIACode » si les variables UEFI sont accessibles.
     # (/sys est monté sans ses sous-montages : efivarfs peut manquer dans le chroot)
     EFIVARS_MONTE=0
     if [ -d /sys/firmware/efi ] && [ -z "$(ls -A "$T/sys/firmware/efi/efivars" 2>/dev/null)" ]; then

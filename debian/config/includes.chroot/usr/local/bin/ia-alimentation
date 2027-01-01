@@ -1,10 +1,26 @@
 #!/bin/sh
-# Mini IA Code 0.1.6 : veille, redémarrage et extinction sécurisés
-set -e
-case "$1" in
-  poweroff|reboot|suspend)
+# Mini IA Code 0.1.6.1 : extinction, redémarrage et mise en veille fiables (avec secours forcé)
+LOG="/tmp/ia-alimentation.log"
+ACT="$1"
+echo "$(date '+%H:%M:%S') ia-alimentation action=$ACT uid=$(id -u)" >> "$LOG" 2>/dev/null || true
+
+case "$ACT" in
+  poweroff)
     sync
-    exec /bin/systemctl "$1"
+    pkill -TERM -f '/opt/llama/llama-server' 2>/dev/null || true
+    # Watchdog de secours : si systemd bloque > 12s, extinction forcée immédiate
+    (sleep 12; sync; /bin/systemctl poweroff -f -f 2>/dev/null || /sbin/poweroff -f 2>/dev/null) >/dev/null 2>&1 &
+    exec /bin/systemctl --no-block --ignore-inhibitors poweroff
+    ;;
+  reboot)
+    sync
+    pkill -TERM -f '/opt/llama/llama-server' 2>/dev/null || true
+    (sleep 12; sync; /bin/systemctl reboot -f -f 2>/dev/null || /sbin/reboot -f 2>/dev/null) >/dev/null 2>&1 &
+    exec /bin/systemctl --no-block --ignore-inhibitors reboot
+    ;;
+  suspend)
+    sync
+    /bin/systemctl --ignore-inhibitors suspend || (echo mem > /sys/power/state)
     ;;
   *)
     echo "Usage: ia-alimentation {poweroff|reboot|suspend}" >&2

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Serveur local de l'Atelier IA Code — Mini IA Code 0.1.6.
+"""Serveur local de l'Atelier IA Code — Mini IA Code 0.1.6.1.
 - Sert l'interface (fichiers statiques du même dossier)
 - Pilote llama-server (llama.cpp), un seul modèle chargé à la fois
   (Discussion par défaut = LFM3 1.7B, Code = Qwen3.5 4B avec contexte 16384 + suite auto)
@@ -28,7 +28,7 @@ FICHIERS_MODELES = {
 }
 NOMS_MODELES = {"code": "Qwen3.5 4B (code)", "discussion": "LFM3 1.7B (discussion)"}
 CTX_MODELES = {"code": 16384, "discussion": 4096}
-VERSION = "Mini IA Code 0.1.6"
+VERSION = "Mini IA Code 0.1.6.1"
 
 JOURS_FR = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
 MOIS_FR = ("", "janvier", "février", "mars", "avril", "mai", "juin",
@@ -225,7 +225,7 @@ if not os.environ.get("IA_NO_AUTOSTART"):
 
 
 # ---------------------------------------------------------------------------
-# Mini IA Code 0.1.6 : moteur llama.cpp, discussion chargée par défaut
+# Mini IA Code 0.1.6.1 : moteur llama.cpp, discussion chargée par défaut
 # ---------------------------------------------------------------------------
 MOTEUR = {
     "proc": None, "charge": None, "etat": "arret", "erreur": "",
@@ -342,7 +342,7 @@ def _demarrage_moteur():
     r = reglages()
     if r.get("mode_ia") in ("code", "discussion", "auto"):
         MOTEUR["mode"] = r["mode_ia"]
-    # 0.1.6 : le modèle conversationnel (LFM3 1.7B) est chargé par défaut au démarrage
+    # 0.1.6.1 : le modèle conversationnel (LFM3 1.7B) est chargé par défaut au démarrage
     charger_modele("code" if MOTEUR["mode"] == "code" else "discussion")
 if not os.environ.get("IA_NO_AUTOSTART"):
     threading.Thread(target=_demarrage_moteur, daemon=True).start()
@@ -756,11 +756,21 @@ class H(SimpleHTTPRequestHandler):
             return self._json(400, {"erreur": "action inconnue (poweroff, reboot, suspend)"})
         if os.environ.get("IA_TEST_DRY_RUN"):
             return self._json(200, {"ok": True, "action": act, "simulation": True})
-        self._json(200, {"ok": True, "action": act})
-        def _exec():
-            time.sleep(0.4)
-            subprocess.run(["sudo", "-n", "/usr/local/bin/ia-alimentation", act], check=False)
-        threading.Thread(target=_exec, daemon=True).start()
+        # Vérifie immédiatement que sudo -n peut lancer ia-alimentation et renvoie toute erreur à l'interface
+        try:
+            r = subprocess.run(["sudo", "-n", "/usr/local/bin/ia-alimentation", act],
+                               capture_output=True, text=True, timeout=8)
+            if r.returncode != 0:
+                err = (r.stderr or r.stdout or ("code %d" % r.returncode)).strip()
+                sys.stderr.write("[alimentation] ECHEC %s : %s\n" % (act, err))
+                return self._json(500, {"ok": False, "erreur": err})
+            return self._json(200, {"ok": True, "action": act})
+        except subprocess.TimeoutExpired:
+            # L'extinction/veille est en cours (la commande n'a pas encore rendu la main)
+            return self._json(200, {"ok": True, "action": act})
+        except Exception as e:
+            sys.stderr.write("[alimentation] EXCEPTION %s : %s\n" % (act, e))
+            return self._json(500, {"ok": False, "erreur": str(e)})
 
     def liste(self):
         os.makedirs(PROJECTS, exist_ok=True)
@@ -809,7 +819,7 @@ class H(SimpleHTTPRequestHandler):
         self._json(200, {"ok": True, "nom": name, "dossier": PROJECTS, "secours": PROJECTS != DOSSIER_DEMANDE})
 
     def exporter_fichier(self):
-        """0.1.6 : écrit un fichier HTML autonome UTF-8 lisible dans ~/Projets/Exports et ~/Téléchargements."""
+        """0.1.6.1 : écrit un fichier HTML autonome UTF-8 lisible dans ~/Projets/Exports et ~/Téléchargements."""
         try:
             d = json.loads(self._body() or b"{}")
         except ValueError:
@@ -1144,7 +1154,7 @@ class H(SimpleHTTPRequestHandler):
                              "bascule_s": round(time.time() - t0, 1) if bascule else 0})
                 systeme = system_code() if cible == "code" else system_discussion()
                 if cible == "discussion":
-                    # 0.1.6 : ne jamais envoyer le code de l'éditeur au modèle de conversation !
+                    # 0.1.6.1 : ne jamais envoyer le code de l'éditeur au modèle de conversation !
                     hist = []
                     for m in msgs:
                         if m["role"] == "assistant" and "```" in m["content"]:
@@ -1204,5 +1214,5 @@ def combine(p):
 
 if __name__ == "__main__":
     srv = ThreadingHTTPServer(("127.0.0.1", PORT), H)
-    print("Atelier IA Code 0.1.6 sur http://127.0.0.1:%d  (projets : %s)" % (PORT, PROJECTS), flush=True)
+    print("Atelier IA Code 0.1.6.1 sur http://127.0.0.1:%d  (projets : %s)" % (PORT, PROJECTS), flush=True)
     srv.serve_forever()

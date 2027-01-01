@@ -1,13 +1,16 @@
-/* Atelier IA Code — interface locale, sans dépendance externe */
+/* Atelier IA Code 0.1.6 — interface locale, sans dépendance externe */
 (function () {
   "use strict";
   const $ = (id) => document.getElementById(id);
   const editeurs = { html: $("code-html"), css: $("code-css"), js: $("code-js") };
   const messagesEl = $("messages");
+  const cibleBureauEl = $("cibleBureau");
+  const btnVoirTemp = $("btnVoirTemp");
   let historique = [];
   let controleur = null;
   let minuteurApercu = null;
-  let serveurDispo = true;
+  let tempCourant = null;
+  let tempListe = [];
 
   const EXEMPLE = {
     html: "<h1>Bonjour !</h1>\n<p>Modifie ce code ou demande à l'assistant de créer une application.</p>\n<button id=\"btn\">Clique ici</button>\n<p id=\"sortie\"></p>",
@@ -18,7 +21,7 @@
   function toast(t) {
     const el = $("toast");
     el.textContent = t; el.hidden = false;
-    clearTimeout(toast.t); toast.t = setTimeout(() => { el.hidden = true; }, 2500);
+    clearTimeout(toast.t); toast.t = setTimeout(() => { el.hidden = true; }, 3200);
   }
 
   /* ---------- Aperçu ---------- */
@@ -40,17 +43,19 @@
     return out;
   }
   function rafraichir() {
-    $("erreursApercu").textContent = "";
-    $("apercu").srcdoc = documentComplet();
+    fetch("/api/testeur", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ html: editeurs.html.value, css: editeurs.css.value, js: editeurs.js.value, nom: $("nomProjet").value.trim() }) }).catch(() => {});
   }
   function planifierApercu() {
-    if (!$("autoApercu").checked) return;
     clearTimeout(minuteurApercu);
     minuteurApercu = setTimeout(rafraichir, 600);
   }
-  window.addEventListener("message", (e) => {
-    if (e.data && e.data.iaErreur) $("erreursApercu").textContent = "Erreur JS : " + e.data.iaErreur;
-  });
+  async function ouvrirTesteur() {
+    rafraichir();
+    try { await fetch("/api/testeur/ouvrir", { method: "POST" }); toast("Testeur de code ouvert"); }
+    catch (e) { toast("Impossible d'ouvrir le testeur de code"); }
+  }
+  window.ouvrirTesteur = ouvrirTesteur;
 
   /* ---------- Éditeurs ---------- */
   document.querySelectorAll(".onglet").forEach((b) => b.addEventListener("click", () => {
@@ -70,7 +75,11 @@
       }
     });
   });
-  $("btnApercu").addEventListener("click", rafraichir);
+  $("btnApercu").addEventListener("click", ouvrirTesteur);
+  $("btnAgrandirEditeur").addEventListener("click", () => {
+    const grand = document.body.classList.toggle("editeur-grand");
+    $("btnAgrandirEditeur").textContent = grand ? "⤡ Réduire" : "⤢ Agrandir";
+  });
 
   function sauverBrouillon() {
     try {
@@ -83,31 +92,162 @@
     rafraichir(); sauverBrouillon();
   }
 
-  /* ---------- Insertion du code de l'IA ---------- */
-  function inserer(lang, code) {
+  /* ---------- Séparation HTML / CSS / JS ---------- */
+  function separerCode(lang, code) {
     lang = (lang || "").toLowerCase();
-    if (lang === "css") editeurs.css.value = code;
-    else if (lang === "js" || lang === "javascript") editeurs.js.value = code;
-    else if (/<html[\s>]|<!doctype/i.test(code)) {
-      // Page complète : on sépare style et script pour les mettre dans leurs onglets
+    if (lang === "css") return { html: editeurs.html.value, css: code, js: editeurs.js.value };
+    if (lang === "js" || lang === "javascript") return { html: editeurs.html.value, css: editeurs.css.value, js: code };
+    if (/<html[\s>]|<!doctype/i.test(code)) {
       let styles = [], scripts = [];
       let reste = code.replace(/<style[^>]*>([\s\S]*?)<\/style>/gi, (m, c) => { styles.push(c.trim()); return ""; });
       reste = reste.replace(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi, (m, c) => { scripts.push(c.trim()); return ""; });
-      editeurs.html.value = reste.trim();
-      editeurs.css.value = styles.join("\n\n");
-      editeurs.js.value = scripts.join("\n\n");
-    } else editeurs.html.value = code;
+      return { html: reste.trim(), css: styles.join("\n\n"), js: scripts.join("\n\n") };
+    }
+    return { html: code, css: editeurs.css.value, js: editeurs.js.value };
+  }
+
+  function inserer(lang, code) {
+    const p = separerCode(lang, code);
+    editeurs.html.value = p.html;
+    editeurs.css.value = p.css;
+    editeurs.js.value = p.js;
     rafraichir(); sauverBrouillon();
     toast("Code inséré dans l'éditeur");
   }
 
-  /* ---------- Affichage des messages ---------- */
-  function echapper(t) { return t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+  /* ---------- Fichiers temporaires (validation / refus) ---------- */
+  async function majCiblesBureau() {
+    if (!cibleBureauEl) return;
+    const prev = cibleBureauEl.value;
+    try {
+      const o = await (await fetch("/api/projets")).json();
+      const applis = (o.projets || []).map((p) => p.nom).sort((a, b) => a.localeCompare(b, "fr", { sensitivity: "base" }));
+      cibleBureauEl.innerHTML = '<option value="">(Éditeur)</option>';
+      applis.forEach((nom) => {
+        const opt = document.createElement("option");
+        opt.value = nom;
+        opt.textContent = "📄 " + nom;
+        cibleBureauEl.appendChild(opt);
+      });
+      if (applis.includes(prev)) cibleBureauEl.value = prev;
+    } catch (e) {}
+  }
 
+  async function majTempBadge() {
+    try {
+      const o = await (await fetch("/api/temp", { cache: "no-store" })).json();
+      tempListe = o.temporaires || [];
+      if (btnVoirTemp) {
+        btnVoirTemp.hidden = tempListe.length === 0;
+        btnVoirTemp.textContent = "📝 Valider modif. (" + tempListe.length + ")";
+      }
+    } catch (e) {}
+  }
+
+  function afficherDiff(txt) {
+    const el = $("tempDiff");
+    el.innerHTML = "";
+    const lignes = (txt || "(aucune différence détectée)").split("\n");
+    lignes.forEach((l) => {
+      const sp = document.createElement("span");
+      if (l.startsWith("+++") || l.startsWith("---") || l.startsWith("@@")) sp.className = "diff-hdr";
+      else if (l.startsWith("+")) sp.className = "diff-add";
+      else if (l.startsWith("-")) sp.className = "diff-del";
+      sp.textContent = l;
+      el.appendChild(sp);
+      el.appendChild(document.createTextNode("\n"));
+    });
+  }
+
+  function ouvrirDlgTemp(item) {
+    if (!item) return;
+    tempCourant = item;
+    $("tempTitre").textContent = "Modification temporaire : « " + item.nom + " »";
+    $("tempResume").textContent = "+" + (item.ajouts || 0) + " / -" + (item.suppressions || 0) + " lignes — le fichier d'origine sur le Bureau n'est pas modifié tant que tu ne valides pas.";
+    afficherDiff(item.diff);
+    const dlg = $("dlgTemp");
+    if (!dlg.open) dlg.showModal();
+  }
+
+  async function proposerModificationTemp(nom, lang, code) {
+    const p = separerCode(lang, code);
+    try {
+      const r = await fetch("/api/temp/proposer", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type: "appli", nom, html: p.html, css: p.css, js: p.js }),
+      });
+      const o = await r.json();
+      if (!r.ok) throw new Error(o.erreur || "erreur");
+      await majTempBadge();
+      ouvrirDlgTemp(o.temporaire);
+      toast("Fichier temporaire créé pour « " + nom + " » — à valider ou refuser");
+    } catch (e) {
+      toast("Modification temporaire : " + e.message);
+    }
+  }
+
+  if (btnVoirTemp) {
+    btnVoirTemp.addEventListener("click", async () => {
+      await majTempBadge();
+      if (tempListe.length) ouvrirDlgTemp(tempListe[0]);
+    });
+  }
+  $("btnTempFermer").addEventListener("click", () => $("dlgTemp").close());
+  $("btnTempTester").addEventListener("click", async () => {
+    if (!tempCourant) return;
+    try {
+      await fetch("/api/temp/tester", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: tempCourant.id }) });
+      toast("Version temporaire ouverte dans le testeur");
+    } catch (e) { toast("Impossible d'ouvrir le testeur"); }
+  });
+  $("btnTempValider").addEventListener("click", async () => {
+    if (!tempCourant) return;
+    try {
+      const r = await fetch("/api/temp/valider", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: tempCourant.id }) });
+      const o = await r.json();
+      if (!r.ok) throw new Error(o.erreur || "erreur");
+      $("dlgTemp").close();
+      toast("Modification validée pour « " + o.nom + " »");
+      // Recharge dans l'éditeur si c'est le projet courant
+      if ($("nomProjet").value.trim() === o.nom) {
+        try { const d = await (await fetch("/api/projets/" + encodeURIComponent(o.nom))).json(); chargerProjet(Object.assign({ nom: o.nom }, d)); } catch (x) {}
+      }
+      tempCourant = null;
+      await majTempBadge();
+      window.dispatchEvent(new Event("atelier:projets"));
+    } catch (e) { toast("Validation impossible : " + e.message); }
+  });
+  $("btnTempRefuser").addEventListener("click", async () => {
+    if (!tempCourant) return;
+    try {
+      await fetch("/api/temp/refuser", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: tempCourant.id }) });
+      $("dlgTemp").close();
+      toast("Modification refusée — fichier d'origine inchangé");
+      tempCourant = null;
+      await majTempBadge();
+    } catch (e) { toast("Erreur lors du refus"); }
+  });
+
+  if (cibleBureauEl) {
+    cibleBureauEl.addEventListener("change", async () => {
+      const nom = cibleBureauEl.value;
+      if (!nom) return;
+      try {
+        const r = await fetch("/api/projets/" + encodeURIComponent(nom));
+        if (r.ok) {
+          const d = await r.json();
+          chargerProjet(Object.assign({ nom }, d));
+          toast("Fichier « " + nom + " » chargé pour modification temporaire");
+        }
+      } catch (e) {}
+    });
+  }
+
+  /* ---------- Affichage des messages (auto-scroll du code en cours d'écriture) ---------- */
   function rendreAssistant(bulle, texte, fini) {
     bulle.innerHTML = "";
     const re = /```([\w+-]*)[^\S\n]*\n?([\s\S]*?)(```|$)/g;
-    let pos = 0, m;
+    let pos = 0, m, dernierPre = null, dernierBloc = null;
     while ((m = re.exec(texte)) !== null) {
       const avant = texte.slice(pos, m.index);
       if (avant.trim()) { const p = document.createElement("div"); p.textContent = avant.trim(); bulle.appendChild(p); }
@@ -117,21 +257,37 @@
       const lab = document.createElement("span"); lab.textContent = "Code " + lang.toUpperCase();
       tete.appendChild(lab);
       const ferme = m[3] === "```";
+      const code = m[2].replace(/\n$/, "");
+      dernierBloc = { lang, code };
       if (ferme || fini) {
+        const actions = document.createElement("div"); actions.className = "bloc-actions";
         const b = document.createElement("button");
         b.className = "principal"; b.textContent = "Insérer dans l'éditeur";
-        const code = m[2];
-        b.addEventListener("click", () => inserer(lang, code.replace(/\n$/, "")));
-        tete.appendChild(b);
+        b.addEventListener("click", () => inserer(lang, code));
+        actions.appendChild(b);
+        const cible = (cibleBureauEl && cibleBureauEl.value) || "";
+        if (cible) {
+          const bt = document.createElement("button");
+          bt.className = "btn-temp"; bt.textContent = "📝 Proposer pour « " + cible + " »";
+          bt.addEventListener("click", () => proposerModificationTemp(cible, lang, code));
+          actions.appendChild(bt);
+        }
+        tete.appendChild(actions);
       }
       const pre = document.createElement("pre"); pre.textContent = m[2];
       bloc.appendChild(tete); bloc.appendChild(pre); bulle.appendChild(bloc);
+      dernierPre = pre;
       pos = re.lastIndex;
       if (!ferme) break;
     }
     const reste = texte.slice(pos);
     if (reste.trim() && !/```/.test(reste)) { const p = document.createElement("div"); p.textContent = reste.trim(); bulle.appendChild(p); }
+    // 0.1.6 : pendant l'écriture du code, défile automatiquement vers le bas du bloc de code
+    if (dernierPre && !fini) {
+      dernierPre.scrollTop = dernierPre.scrollHeight;
+    }
     messagesEl.scrollTop = messagesEl.scrollHeight;
+    return dernierBloc;
   }
 
   function ajouterMessage(role, texte) {
@@ -149,8 +305,9 @@
     if (!q || controleur) return;
     $("question").value = "";
     ajouterMessage("user", q);
+    const cible = cibleBureauEl ? cibleBureauEl.value : "";
     let contenu = q;
-    if ($("joindreCode").checked && (editeurs.html.value.trim() || editeurs.css.value.trim() || editeurs.js.value.trim())) {
+    if (($("joindreCode").checked || cible) && (editeurs.html.value.trim() || editeurs.css.value.trim() || editeurs.js.value.trim())) {
       contenu += "\n\nVoici mon code actuel :\n```html\n" + documentComplet().replace(/<script>window\.onerror[\s\S]*?<\/script>/, "") + "\n```";
     }
     historique.push({ role: "user", content: contenu });
@@ -163,7 +320,7 @@
     try {
       const r = await fetch("/api/chat", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: historique }), signal: controleur.signal
+        body: JSON.stringify({ messages: historique, cible_bureau: cible }), signal: controleur.signal
       });
       if (!r.ok) {
         let e = {}; try { e = await r.json(); } catch (x) {}
@@ -182,6 +339,7 @@
           if (!l.trim()) continue;
           let o; try { o = JSON.parse(l); } catch (x) { continue; }
           if (o.error) throw new Error(o.error);
+          if (o.info && window.ModesIA) { window.ModesIA.info(o, bulle); continue; }
           if (o.message && o.message.content) { reponse += o.message.content; rendreAssistant(bulle, reponse, false); }
         }
       }
@@ -189,8 +347,12 @@
       if (e.name !== "AbortError") reponse += (reponse ? "\n\n" : "") + "⚠ " + e.message;
     }
     bulle.classList.remove("curseur");
-    rendreAssistant(bulle, reponse || "(aucune réponse)", true);
+    const blocFinal = rendreAssistant(bulle, reponse || "(aucune réponse)", true);
     if (reponse) historique.push({ role: "assistant", content: reponse });
+    // Si un fichier du Bureau est ciblé et que l'IA a produit du code, propose automatiquement le fichier temporaire
+    if (cible && blocFinal && blocFinal.code && blocFinal.code.trim()) {
+      proposerModificationTemp(cible, blocFinal.lang, blocFinal.code);
+    }
     controleur = null;
     $("btnStop").hidden = true; $("btnEnvoyer").disabled = false;
     $("question").focus();
@@ -205,7 +367,7 @@
     messagesEl.querySelectorAll(".msg").forEach((m, i) => { if (i > 0) m.remove(); });
   });
 
-  /* ---------- Projets ---------- */
+  /* ---------- Projets & Export fiable ---------- */
   function nomValide() {
     let n = $("nomProjet").value.trim();
     if (!n) {
@@ -233,6 +395,30 @@
       catch (x) { toast("Impossible d'enregistrer"); }
     }
   }
+
+  async function exporterServeur(nom, d) {
+    const n = (nom || "projet").replace(/[\/\\]/g, "_");
+    try {
+      const r = await fetch("/api/export-fichier", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(Object.assign({ nom: n }, d)),
+      });
+      const o = await r.json();
+      if (!r.ok) throw new Error(o.erreur || "export impossible");
+      toast("Exporté en HTML UTF-8 : " + o.chemin);
+      window.dispatchEvent(new Event("atelier:projets"));
+      return o;
+    } catch (e) {
+      toast("Export impossible : " + e.message);
+      return null;
+    }
+  }
+  function exporter() {
+    const n = $("nomProjet").value.trim() || "projet";
+    exporterServeur(n, donnees());
+  }
+  window.exporterProjetServeur = exporterServeur;
+
   async function ouvrirListe() {
     const ul = $("listeProjets"); ul.innerHTML = "";
     let projets = [];
@@ -258,7 +444,12 @@
         if (d) { chargerProjet(Object.assign({ nom: p.nom }, d)); $("dlgOuvrir").close(); toast("Projet « " + p.nom + " » ouvert"); }
       });
       const x = document.createElement("button"); x.textContent = "Exporter";
-      x.addEventListener("click", () => { if (!p.local) window.location.href = "/api/export/" + encodeURIComponent(p.nom); else exporterLocal(p.nom); });
+      x.addEventListener("click", async () => {
+        let d = null;
+        if (!p.local) { try { const r = await fetch("/api/projets/" + encodeURIComponent(p.nom)); if (r.ok) d = await r.json(); } catch (e) {} }
+        if (!d) { try { d = JSON.parse(localStorage.getItem("ia-projet-" + p.nom)); } catch (e) {} }
+        if (d) exporterServeur(p.nom, d);
+      });
       const sup = document.createElement("button"); sup.textContent = "Supprimer";
       sup.addEventListener("click", async () => {
         if (!confirm("Supprimer le projet « " + p.nom + " » ?")) return;
@@ -271,17 +462,6 @@
     });
     $("dlgOuvrir").showModal();
   }
-  function telecharger(nom, contenu) {
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([contenu], { type: "text/html" }));
-    a.download = nom + ".html"; a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-  }
-  function exporterLocal(n) { telecharger(n || "projet", documentComplet().replace(/<script>window\.onerror[\s\S]*?<\/script>/, "")); }
-  function exporter() {
-    const n = $("nomProjet").value.trim() || "projet";
-    exporterLocal(n.replace(/[\/\\]/g, "_"));
-  }
 
   $("btnSauver").addEventListener("click", sauver);
   $("btnSauverCode").addEventListener("click", sauver);
@@ -291,33 +471,33 @@
   $("btnExporter").addEventListener("click", exporter);
   $("btnNouveau").addEventListener("click", () => {
     if (!confirm("Créer un nouveau projet ? Pense à enregistrer le projet actuel.")) return;
-    $("nomProjet").value = ""; chargerProjet(EXEMPLE); historique = [];
+    $("nomProjet").value = "";
+    if (cibleBureauEl) cibleBureauEl.value = "";
+    chargerProjet(EXEMPLE); historique = [];
   });
   $("nomProjet").addEventListener("input", sauverBrouillon);
   document.addEventListener("keydown", (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); sauver(); }
   });
 
+  window.addEventListener("atelier:projets", () => { majCiblesBureau(); majTempBadge(); });
+  window.AtelierApp = {
+    selectionnerCible(nom) {
+      majCiblesBureau().then(() => { if (cibleBureauEl) cibleBureauEl.value = nom || ""; });
+    },
+    ouvrirTemp: ouvrirDlgTemp,
+  };
+
   /* ---------- État ---------- */
   async function etat() {
+    if (window.ModesIA) { window.ModesIA.lire(); return; }
     const el = $("etat");
-    try {
-      const o = await (await fetch("/api/etat")).json();
-      serveurDispo = true;
-      const present = o.ollama && o.modeles.some((m) => m === o.modele || m.split(":")[0] === o.modele);
-      const charge = (o.charges || []).some((m) => m === o.modele || m.split(":")[0] === o.modele);
-      if (present && !charge && o.charges) {
-        el.textContent = "Chargement du modèle… · " + o.modele; el.className = "etat ko";
-      } else if (present) {
-        el.textContent = "IA prête · " + o.modele; el.className = "etat ok";
-      } else if (o.ollama) {
-        el.textContent = "Modèle " + o.modele + " absent"; el.className = "etat ko";
-      } else {
-        el.textContent = "IA en cours de démarrage…"; el.className = "etat ko";
-      }
-    } catch (e) { el.textContent = "Serveur local injoignable"; el.className = "etat ko"; }
+    try { await (await fetch("/api/etat")).json(); }
+    catch (e) { el.textContent = "Serveur local injoignable"; el.className = "etat ko"; }
   }
   setInterval(etat, 5000); etat();
+  majCiblesBureau();
+  majTempBadge();
 
   /* ---------- Démarrage ---------- */
   let brouillon = null;

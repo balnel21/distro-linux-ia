@@ -1,15 +1,15 @@
 #!/bin/sh
-# Ajoute l'entrée « Installer Mini IA Code sur ce PC » aux menus de démarrage BIOS et UEFI.
+# Ajoute l'entrée « Installer Mini IA Code 0.1.6.1 sur ce PC » aux menus de démarrage BIOS et UEFI.
 set -e
 if [ -f isolinux/live.cfg ]; then
   if ! grep -q ia.install isolinux/live.cfg; then
     cat >> isolinux/live.cfg <<'EOF'
 
 label install-amd64
-	menu label ^Installer Mini IA Code sur ce PC
+	menu label ^Installer Mini IA Code 0.1.6.1 sur ce PC
 	linux /live/vmlinuz
 	initrd /live/initrd.img
-	append boot=live components username=ia hostname=mini-ia-code locales=fr_FR.UTF-8 keyboard-layouts=fr timezone=Europe/Paris persistence ia.install
+	append boot=live components username=ia hostname=mini-ia-code persistence quiet loglevel=2 udev.log_level=3 rd.udev.log_level=3 vt.global_cursor_default=0 noeject noprompt live-config.nocomponents=locales,tzdata,keyboard-configuration,openssh-server,anacron,ssl-cert ia.install
 EOF
   fi
 fi
@@ -18,8 +18,8 @@ for f in boot/grub/grub.cfg boot/grub/loopback.cfg; do
   grep -q ia.install "$f" && continue
   cat >> "$f" <<'EOF'
 
-menuentry "Installer Mini IA Code sur ce PC" {
-	linux	/live/vmlinuz ia.install boot=live components username=ia hostname=mini-ia-code locales=fr_FR.UTF-8 keyboard-layouts=fr timezone=Europe/Paris persistence
+menuentry "Installer Mini IA Code 0.1.6.1 sur ce PC" {
+	linux	/live/vmlinuz ia.install boot=live components username=ia hostname=mini-ia-code persistence quiet loglevel=2 udev.log_level=3 rd.udev.log_level=3 vt.global_cursor_default=0 noeject noprompt live-config.nocomponents=locales,tzdata,keyboard-configuration,openssh-server,anacron,ssl-cert
 	initrd	/live/initrd.img
 }
 EOF

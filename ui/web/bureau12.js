@@ -26,15 +26,15 @@
   async function rafraichir() {
     try { etat = await api("/api/bureau"); } catch (e) { return; }
     if (window.Bureau) window.Bureau.chargerListe();
-    ["Documents", "Applications", "Corbeille"].forEach(majFenetreDossier);
+    ["Applications par défaut", "Documents", "Applications", "Corbeille"].forEach(majFenetreDossier);
     majSelecteur();
   }
 
   /* ================= Icônes par défaut ================= */
   const DEFAUT = [
-    { id: "Traitement de texte", nom: "Traitement de texte", img: "📝", fond: "#2b6cb0", ouvrir: () => ouvrirTraitement() },
-    { id: "Documents", nom: "Documents", img: "📁", fond: "#b7791f", ouvrir: () => ouvrirDossier("Documents") },
+    { id: "Applications par défaut", nom: "Applications par défaut", img: "📦", fond: "#2b6cb0", ouvrir: () => ouvrirDossier("Applications par défaut") },
     { id: "Applications", nom: "Applications", img: "🗂", fond: "#4a5568", ouvrir: () => ouvrirDossier("Applications") },
+    { id: "Documents", nom: "Documents", img: "📁", fond: "#b7791f", ouvrir: () => ouvrirDossier("Documents") },
     { id: "Corbeille", nom: "Corbeille", img: "🗑", fond: "#555", ouvrir: () => ouvrirDossier("Corbeille") },
   ];
   function avantDessin(icones) {
@@ -145,7 +145,23 @@
     corps.innerHTML = "";
     const barre = document.createElement("div"); barre.className = "dossier-barre";
     corps.appendChild(barre);
-    if (nom === "Documents") {
+    if (nom === "Applications par défaut") {
+      barre.appendChild(document.createTextNode("Applications système intégrées (distinctes de tes applications IA)."));
+      const sysApps = [
+        { icone: "📝", nom: "Traitement de texte", desc: "Écrire et enregistrer des documents", fn: () => ouvrirTraitement() },
+        { icone: "🧪", nom: "Testeur de code", desc: "Tester ton code HTML/CSS/JS dans sa fenêtre", fn: () => { if (window.ouvrirTesteur) window.ouvrirTesteur(); } },
+        { icone: "📋", nom: "Presse-papiers (CopyQ)", desc: "Historique du presse-papiers", fn: () => post("/api/systeme/copyq").catch(() => {}) },
+        { icone: "💿", nom: "Installer sur ce PC", desc: "Installer Mini IA Code sur le disque", fn: () => post("/api/systeme/installer").catch(() => {}) },
+      ];
+      sysApps.forEach((a) => {
+        const l = ligne(a.icone, a.nom, a.desc);
+        const actions = document.createElement("span"); actions.className = "dossier-actions";
+        actions.append(bouton("Ouvrir", a.fn, "principal"));
+        l.appendChild(actions);
+        l.addEventListener("dblclick", a.fn);
+        corps.appendChild(l);
+      });
+    } else if (nom === "Documents") {
       barre.appendChild(bouton("📝 Nouveau document", () => ouvrirTraitement(null)));
       if (!etat.documents.length) corps.appendChild(vide("Aucun document. Ouvre le Traitement de texte pour en écrire un."));
       etat.documents.forEach((d) => {
@@ -160,18 +176,41 @@
           { texte: "Supprimer (vers la Corbeille)", action: () => supprimerDocument(d.nom) }], e.clientX, e.clientY); });
         corps.appendChild(l);
       });
+      const exps = etat.exports || [];
+      if (exps.length) {
+        const sep = document.createElement("p");
+        sep.className = "discret";
+        sep.style.margin = "12px 4px 4px";
+        sep.textContent = "Fichiers HTML exportés (~/Projets/Exports) :";
+        corps.appendChild(sep);
+        exps.forEach((ex) => {
+          const l = ligne("🌐", ex.nom, Math.max(1, Math.round((ex.taille || 0) / 1024)) + " Ko");
+          const actions = document.createElement("span"); actions.className = "dossier-actions";
+          actions.append(bouton("Ouvrir", () => {
+            const ifr = document.createElement("iframe");
+            ifr.setAttribute("sandbox", "allow-scripts allow-modals allow-forms");
+            ifr.src = "/api/exports/" + encodeURIComponent(ex.nom) + "?t=" + Date.now();
+            creerFenetre("exp:" + ex.nom, "Export — " + ex.nom, ifr, { largeur: 640, hauteur: 460 });
+          }));
+          l.appendChild(actions);
+          corps.appendChild(l);
+        });
+      }
     } else if (nom === "Applications") {
       const liste = window.Bureau ? window.Bureau.liste : [];
       barre.appendChild(document.createTextNode("Applications retirées du Bureau. Clic droit sur une icône du Bureau : « Retirer du Bureau »."))
       ;
-      const non = liste.filter((p) => !surBureau(p));
-      if (!non.length) corps.appendChild(vide("Aucune application ici. Toutes les applications sont épinglées au Bureau."));
-      non.forEach((p) => {
-        const l = ligne("▶", p.nom, "");
+      if (!liste.length) corps.appendChild(vide("Aucune application créée pour l'instant. Demande à l'IA d'en créer une puis enregistre-la."));
+      liste.forEach((p) => {
+        const ep = surBureau(p);
+        const l = ligne("▶", p.nom, ep ? "épinglée au Bureau" : "retirée du Bureau");
         l.dataset.nom = p.nom;
         const actions = document.createElement("span"); actions.className = "dossier-actions";
-        actions.append(bouton("Lancer", () => window.Bureau.lancer(p)), bouton("📌 Épingler au Bureau", () => epingler(p.nom, true)),
-          bouton("🗑 Supprimer", () => window.Bureau.supprimer(p).then(rafraichir), "danger"));
+        actions.append(
+          bouton("Lancer", () => window.Bureau.lancer(p)),
+          bouton(ep ? "Retirer du Bureau" : "📌 Épingler", () => epingler(p.nom, !ep)),
+          bouton("🗑 Supprimer", () => window.Bureau.supprimer(p).then(rafraichir), "danger")
+        );
         l.appendChild(actions);
         l.addEventListener("dblclick", () => window.Bureau.lancer(p));
         corps.appendChild(l);
@@ -366,6 +405,11 @@
   document.addEventListener("focusin", (e) => { if (editable(e.target)) dernierChamp = e.target; });
 
   async function lirePresse() {
+    // 0.1.5 : d'abord le presse-papiers système (partagé avec toutes les applications et CopyQ)
+    try {
+      const o = await (await fetch("/api/presse", { cache: "no-store" })).json();
+      if (o.texte) { presse = o.texte; return o.texte; }
+    } catch (e) {}
     try {
       if (navigator.clipboard && navigator.clipboard.readText) {
         const t = await navigator.clipboard.readText();
@@ -376,6 +420,7 @@
   }
   async function ecrirePresse(t) {
     presse = t;
+    try { await fetch("/api/presse", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ texte: t }) }); } catch (e) {}
     try { if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(t); } catch (e) {}
   }
   function selectionDe(t) {
@@ -408,6 +453,7 @@
   document.addEventListener("copy", (e) => {
     const t = selectionDe(document.activeElement);
     if (t) { presse = t; try { e.clipboardData.setData("text/plain", t); } catch (x) {} }
+    setTimeout(() => { fetch("/api/presse", { cache: "no-store" }).then((r) => r.json()).then((o) => { if (o.texte) presse = o.texte; }).catch(() => {}); }, 100);
   }, true);
   document.addEventListener("cut", (e) => { const t = selectionDe(document.activeElement); if (t) presse = t; }, true);
   document.addEventListener("paste", (e) => { try { const t = e.clipboardData && e.clipboardData.getData("text/plain"); if (t) presse = t; } catch (x) {} }, true);
@@ -566,4 +612,57 @@
   window.BureauV12.rafraichir = rafraichir;
   window.BureauV12.presse = () => presse;
   window.BureauV12.coller = coller;
+
+  /* ================= Alimentation (Veille / Redémarrer / Éteindre) & Horloge ================= */
+  (function initAlimentationEtHorloge() {
+    const btn = $("btnAlimentation");
+    const dlg = $("dlgAlimentation");
+    const choix = $("alimChoix");
+    const conf = $("alimConfirm");
+    const confTxt = $("alimConfirmTxt");
+    const btnOui = $("btnAlimOui");
+    const btnRetour = $("btnAlimRetour");
+    const btnFermer = $("btnAlimFermer");
+    let actionChoisie = null;
+    const LIBELLES = {
+      suspend: "Mettre l'ordinateur en veille maintenant ?",
+      reboot: "Redémarrer l'ordinateur maintenant ?",
+      poweroff: "Éteindre l'ordinateur maintenant ?",
+    };
+    function resetDlg() {
+      actionChoisie = null;
+      if (choix) choix.hidden = false;
+      if (conf) conf.hidden = true;
+    }
+    if (btn && dlg) {
+      btn.addEventListener("click", () => { resetDlg(); dlg.showModal(); });
+      btnFermer.addEventListener("click", () => { resetDlg(); dlg.close(); });
+      btnRetour.addEventListener("click", resetDlg);
+      choix.querySelectorAll("button[data-alim]").forEach((b) => {
+        b.addEventListener("click", () => {
+          actionChoisie = b.dataset.alim;
+          confTxt.textContent = LIBELLES[actionChoisie] || "Confirmer ?";
+          choix.hidden = true;
+          conf.hidden = false;
+        });
+      });
+      btnOui.addEventListener("click", async () => {
+        if (!actionChoisie) return;
+        const a = actionChoisie;
+        dlg.close();
+        toast(a === "suspend" ? "Mise en veille…" : a === "reboot" ? "Redémarrage…" : "Extinction…");
+        try { await post("/api/systeme/alimentation", { action: a }); }
+        catch (e) { toast("Erreur alimentation : " + e.message); }
+      });
+    }
+    const horloge = $("horlogeBureau");
+    function majHorloge() {
+      if (!horloge) return;
+      const d = new Date();
+      horloge.textContent = d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+      horloge.title = d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+    }
+    majHorloge();
+    setInterval(majHorloge, 15000);
+  })();
 })();

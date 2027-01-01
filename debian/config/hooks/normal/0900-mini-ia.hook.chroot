@@ -1,11 +1,47 @@
 #!/bin/sh
+# Hook chroot Mini IA Code 0.1.6.1 : locales/fuseau/clavier pré-générés, services hors ligne masqués, droits sudoers
 set -e
-sed -i 's/^# *fr_FR.UTF-8 UTF-8/fr_FR.UTF-8 UTF-8/' /etc/locale.gen
-locale-gen
+
+# 1. Locale fr_FR.UTF-8, fuseau Europe/Paris et clavier AZERTY fr pré-générés dans le squashfs
+if grep -q '^# *fr_FR.UTF-8 UTF-8' /etc/locale.gen 2>/dev/null; then
+  sed -i 's/^# *fr_FR.UTF-8 UTF-8/fr_FR.UTF-8 UTF-8/' /etc/locale.gen
+elif ! grep -q '^fr_FR.UTF-8 UTF-8' /etc/locale.gen 2>/dev/null; then
+  echo 'fr_FR.UTF-8 UTF-8' >> /etc/locale.gen
+fi
+locale-gen fr_FR.UTF-8
+printf 'LANG=fr_FR.UTF-8\n' > /etc/default/locale
+printf 'Europe/Paris\n' > /etc/timezone
+ln -sf /usr/share/zoneinfo/Europe/Paris /etc/localtime
+cat > /etc/default/keyboard <<'EOF'
+# KEYBOARD CONFIGURATION FILE
+XKBMODEL="pc105"
+XKBLAYOUT="fr"
+XKBVARIANT=""
+XKBOPTIONS=""
+BACKSPACE="guess"
+EOF
+
+# 2. Services Mini IA Code (pas de ia-diagnostic au boot !)
 chmod -R a+rX /opt/llama /opt/modeles
 systemctl enable ia-modeles.service
 systemctl enable ia-code.service
-systemctl enable ia-diagnostic.service
 systemctl enable ia-install-boot.service
+systemctl enable ia-session.service 2>/dev/null || true
 systemctl set-default graphical.target || true
-systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target || true
+
+# 3. Masquage des services inutiles sur une distro 100% hors ligne + suppression diagnostic
+rm -f /etc/ia-code/diagnostic
+rm -f /etc/systemd/system/multi-user.target.wants/ia-diagnostic.service       /etc/systemd/system/multi-user.target.wants/networking.service       /etc/systemd/system/network-online.target.wants/networking.service       /etc/systemd/system/multi-user.target.wants/remote-fs.target       /etc/systemd/system/timers.target.wants/apt-daily.timer       /etc/systemd/system/timers.target.wants/apt-daily-upgrade.timer       /etc/systemd/system/timers.target.wants/e2scrub_all.timer       /etc/systemd/system/timers.target.wants/fstrim.timer       /etc/systemd/system/timers.target.wants/dpkg-db-backup.timer
+ln -sf /dev/null /etc/systemd/system/networking.service
+ln -sf /dev/null /etc/systemd/system/systemd-networkd-wait-online.service
+ln -sf /dev/null /etc/systemd/system/ia-diagnostic.service
+
+# 4. Propriétaires et droits stricts (notamment /etc/sudoers.d)
+for d in / /etc /etc/sudoers.d /etc/sysctl.d /etc/systemd /etc/systemd/system /etc/systemd/system.conf.d /etc/ia-code /etc/skel /etc/skel/.config /etc/skel/.config/openbox /usr /usr/local /usr/local/bin /usr/lib /usr/lib/firmware /opt /opt/ia-code /opt/ia-code/web; do
+  [ -d "$d" ] && chown root:root "$d" && chmod 0755 "$d"
+done
+chmod 0750 /etc/sudoers.d
+chown -R root:root /etc/sudoers.d /etc/sysctl.d /etc/systemd/system.conf.d /usr/local/bin /opt/ia-code /usr/lib/firmware
+chmod 0440 /etc/sudoers.d/ia-installer
+chmod 0755 /usr/local/bin/ia-alimentation /usr/local/bin/ia-installer /usr/local/bin/ia-session /opt/ia-code/serveur.py /etc/skel/.config/openbox/autostart
+visudo -cf /etc/sudoers.d/ia-installer

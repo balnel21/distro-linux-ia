@@ -131,6 +131,7 @@ body:not(.ia-replie) #btnIA{display:none}
 /* Alimentation dialog */
 .dlg-alim{min-width:360px}
 .alim-boutons{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.alim-boutons[hidden],.alim-confirm[hidden]{display:none}
 .alim-boutons button{padding:10px 14px;font-size:15px;font-weight:600;text-align:left}
 .btn-veille{background:#2b4c7e;border-color:#4a77b5;color:#fff}
 .btn-veille:hover{background:#375f9c}

@@ -1,10 +1,10 @@
 > **Édition légère (2 Go de RAM)** : pour **Azatoth mini** (Void Linux + IceWM + llama.cpp), voir le [Guide d'installation Azatoth (FR)](azatoth/GUIDE-INSTALLATION-AZATOTH-FR.md).
 
-# Guide d'installation de Mini IA Code 0.1.6
+# Guide d'installation de Mini IA Code 0.1.6.1
 
 Mini IA Code est une mini distribution Linux (Debian 12) avec une IA de programmation en français, qui fonctionne **hors ligne**. Ce guide explique, pas à pas, comment la mettre sur une clé USB, démarrer dessus, et éventuellement l'installer sur le disque dur.
 
-La version 0.1.6 est prévue pour les PC avec **8 Go de RAM**. Elle contient deux IA locales, servies par **llama.cpp** :
+La version 0.1.6.1 est prévue pour les PC avec **8 Go de RAM**. Elle contient deux IA locales, servies par **llama.cpp** :
 
 - **Qwen3.5 4B** pour le code ;
 - **LFM3 1.7B** pour la discussion.
@@ -31,38 +31,38 @@ Mémoire mesurée dans une machine virtuelle de 8 Go :
 - Environ **1,2 Go** utilisés au repos, juste après le démarrage.
 - **llama-server** : environ **2,9 à 3,0 Go** avec Qwen3.5 4B (Code), et environ **1,2 Go** avec LFM3 1.7B (Discussion). Un seul modèle est chargé à la fois.
 
-**Secure Boot peut rester activé** : Mini IA Code 0.1.6 démarre avec la chaîne signée de Debian (shim signé par Microsoft, puis GRUB signé par Debian). Aucune clé n'est à enregistrer.
+**Secure Boot peut rester activé** : Mini IA Code 0.1.6.1 démarre avec la chaîne signée de Debian (shim signé par Microsoft, puis GRUB signé par Debian). Aucune clé n'est à enregistrer.
 
 ## 1. Télécharger l'ISO
 
-L'ISO complète de Mini IA Code 0.1.6 est disponible **uniquement sur MEGA**, dans le dossier **Linux Azatoth** :
+L'ISO complète de Mini IA Code 0.1.6.1 est disponible **uniquement sur MEGA**, dans le dossier **Linux Azatoth** :
 
-- `mini-ia-code-0.1.6.iso`
+- `mini-ia-code-0.1.6.1.iso`
 
-Sur GitHub (dépôt `balnel21/distro-linux-ia`, rubrique *Releases*, version `v0.1.6`), tu trouves seulement :
+Sur GitHub (dépôt `balnel21/distro-linux-ia`, rubrique *Releases*, version `v0.1.6.1`), tu trouves seulement :
 
-- `mini-ia-code-0.1.6.iso.sha256` : l'empreinte SHA256 de l'ISO ;
+- `mini-ia-code-0.1.6.1.iso.sha256` : l'empreinte SHA256 de l'ISO ;
 - `verifier-mini-ia-code-0.1.6.bat` : un script Windows qui vérifie l'ISO ;
 - `mini-ia-code-0.1.6-sources.zip` : les sources et les guides.
 
-**[Télécharger mini-ia-code-0.1.6.iso depuis MEGA](https://mega.nz/#!Ox4g0apI!bWOm5bQ3ubXhF2HPAwiidDuDU2xfGthBaKpI4iv9ilU)**
+**[Télécharger mini-ia-code-0.1.6.1.iso depuis MEGA](https://mega.nz/#!qgAElb6R!fqBqFoSGTmzAj9znpyszBilujbYCEB-9rUrQVYZaZWQ)**
 
 ## 2. Vérifier l'ISO
 
-Sous Windows, mets `mini-ia-code-0.1.6.iso` et `verifier-mini-ia-code-0.1.6.bat` dans le **même dossier**, puis double-clique sur le .bat. Il affiche l'empreinte attendue et celle du fichier : **OK** si l'ISO est intacte.
+Sous Windows, mets `mini-ia-code-0.1.6.1.iso` et `verifier-mini-ia-code-0.1.6.bat` dans le **même dossier**, puis double-clique sur le .bat. Il affiche l'empreinte attendue et celle du fichier : **OK** si l'ISO est intacte.
 
 Sous Linux ou macOS :
 
 ```
-sha256sum mini-ia-code-0.1.6.iso
+sha256sum mini-ia-code-0.1.6.1.iso
 ```
 
-Compare le résultat avec le contenu de `mini-ia-code-0.1.6.iso.sha256`.
+Compare le résultat avec le contenu de `mini-ia-code-0.1.6.1.iso.sha256`.
 
-SHA256 de `mini-ia-code-0.1.6.iso` (4 744 806 400 octets) :
+SHA256 de `mini-ia-code-0.1.6.1.iso` (4 744 806 400 octets) :
 
 ```
-61792674af90a0dd66c10165857c4c54dbf0087770ee1badf1ff31b1c910a69f
+dd81b4189d62e76f8b7f90cc8505ff52e4b927e4e5513d76ba302043c0fdc070
 ```
 
 ## 3. Écrire l'ISO sur la clé USB
@@ -71,7 +71,7 @@ SHA256 de `mini-ia-code-0.1.6.iso` (4 744 806 400 octets) :
 
 1. Télécharge Rufus sur https://rufus.ie et lance-le.
 2. Dans **Périphérique**, choisis ta clé USB.
-3. Clique sur **SÉLECTION** et choisis `mini-ia-code-0.1.6.iso`.
+3. Clique sur **SÉLECTION** et choisis `mini-ia-code-0.1.6.1.iso`.
 4. Clique sur **DÉMARRER**. Si Rufus demande le mode d'écriture, choisis **Écrire en mode image DD**.
 5. Accepte l'effacement de la clé et attends la fin.
 
@@ -87,7 +87,7 @@ Avec cette option, la clé fonctionne, mais **les projets enregistrés sont perd
 ### Option C : Ventoy
 
 1. Installe Ventoy sur la clé (https://www.ventoy.net, `Ventoy2Disk.exe` sous Windows).
-2. Copie `mini-ia-code-0.1.6.iso` sur la clé, comme un fichier ordinaire.
+2. Copie `mini-ia-code-0.1.6.1.iso` sur la clé, comme un fichier ordinaire.
 3. Démarre sur la clé et choisis l'ISO dans le menu Ventoy.
 
 Pour la persistance avec Ventoy, voir la section « Garder ses applications » du README-FR.md.
@@ -95,7 +95,7 @@ Pour la persistance avec Ventoy, voir la section « Garder ses applications » d
 ### Sous Linux
 
 ```
-sudo dd if=mini-ia-code-0.1.6.iso of=/dev/sdX bs=4M status=progress conv=fsync
+sudo dd if=mini-ia-code-0.1.6.1.iso of=/dev/sdX bs=4M status=progress conv=fsync
 ```
 
 Remplace `/dev/sdX` par ta clé (vérifie bien la lettre : tout son contenu sera effacé).
@@ -189,3 +189,16 @@ En UEFI, l'installation complète écrit le chargeur de démarrage signé et une
 - Les démarrages et l'installation ont été testés en machine virtuelle (QEMU) : live en BIOS, live en UEFI avec Secure Boot activé, et installation complète sur un disque vierge en UEFI avec Secure Boot activé, puis démarrage du disque installé sans la clé. L'installation à côté de Windows et l'installation sur un vrai PC n'ont pas été testées.
 - Le testeur de code peut afficher une erreur JavaScript venant de son exemple de départ quand on remplace le HTML : c'est seulement cosmétique.
 - En cas de doute, utilise la clé USB : elle ne modifie jamais le disque dur.
+
+---
+
+## Reconstruire l'ISO depuis les sources
+
+L'ISO prête à l'emploi est disponible uniquement sur MEGA (dossier « Linux Azatoth » ; l'ancienne ISO 0.1.5 en a été retirée). Si tu souhaites reconstruire l'ISO 0.1.6.1 toi-même de zéro sur Debian 12 (amd64), le dépôt GitHub contient la configuration `live-build` complète et le script autonome :
+
+```bash
+./debian/scripts/construire-iso-0.1.6.1.sh --preflight
+sudo ./debian/scripts/construire-iso-0.1.6.1.sh
+```
+
+Voir [`debian/README.md`](debian/README.md) pour les détails (téléchargement automatique des modèles Hugging Face avec vérification SHA-256 et `llama.cpp` `b13876`).
