@@ -13,9 +13,23 @@ Un seul modèle est chargé à la fois.
 
 ## Ce qu'il te faut
 
-- Un PC avec **8 Go de RAM**, en BIOS ou en UEFI. **Secure Boot peut rester activé** : Mini IA Code 0.1.5 démarre avec la chaîne signée de Debian (shim signé par Microsoft, puis GRUB signé par Debian).
-- Une clé USB d'au moins **8 Go** (16 Go conseillé si tu veux garder tes projets). **Tout le contenu de la clé sera effacé.**
+Configuration minimale :
+
+- Un PC 64 bits (amd64), en BIOS ou en UEFI.
+- Une clé USB d'au moins **16 Go**, car l'ISO fait 4,7 Go. **Tout le contenu de la clé sera effacé.**
 - Environ 5 Go d'espace disque pour télécharger l'ISO (4,7 Go).
+
+Configuration recommandée :
+
+- **8 Go de RAM**.
+- Une clé USB de 16 Go ou plus, surtout pour utiliser la persistance et garder tes projets.
+
+Mémoire mesurée dans une machine virtuelle de 8 Go :
+
+- Environ **1,2 Go** utilisés au repos, juste après le démarrage.
+- **llama-server** : environ **2,9 à 3,0 Go** avec Qwen3.5 4B (Code), et environ **1,2 Go** avec LFM3 1.7B (Discussion). Un seul modèle est chargé à la fois.
+
+**Secure Boot peut rester activé** : Mini IA Code 0.1.5 démarre avec la chaîne signée de Debian (shim signé par Microsoft, puis GRUB signé par Debian). Aucune clé n'est à enregistrer.
 
 ## 1. Télécharger l'ISO
 
@@ -29,7 +43,7 @@ Sur GitHub (dépôt `balnel21/distro-linux-ia`, rubrique *Releases*, version `v0
 - `verifier-mini-ia-code-0.1.5.bat` : un script Windows qui vérifie l'ISO ;
 - `mini-ia-code-0.1.5-sources.zip` : les sources et les guides.
 
-Le lien MEGA est indiqué dans les notes de la version v0.1.5.
+**[Télécharger mini-ia-code-0.1.5.iso depuis MEGA](https://mega.nz/file/ylIxnTTC#a1wlD3XZqiafPqxoIVyulG9hPm0reYD5zvt6NDB-5m4)**
 
 ## 2. Vérifier l'ISO
 
@@ -116,9 +130,9 @@ Sans persistance (option A), les applications enregistrées disparaissent à l'e
 - **Discussion** : LFM3 1.7B, pour poser des questions et discuter.
 - **Automatique** : le mode par défaut. Une demande de code utilise le modèle de code, une question de discussion utilise le modèle de discussion. Le changement de modèle prend quelques secondes.
 
-**Testeur de code** : l'icône **Testeur de code** est toujours présente sur le Bureau. Elle ouvre l'aperçu du code dans une fenêtre à part. Le bouton **« Tester le code »** du panneau de l'IA l'ouvre aussi.
+**Testeur de code** : l'icône **Testeur de code** est toujours présente sur le Bureau. Elle ouvre l'aperçu du code et les erreurs JavaScript dans une application de bureau à part, que tu peux fermer. Le bouton **« Tester le code »** du panneau de l'IA l'ouvre aussi.
 
-**Presse-papier CopyQ** : CopyQ garde l'historique de ce que tu copies. Son icône est dans la zone de notification, et le raccourci pour ouvrir l'historique est indiqué dans ses préférences.
+**Presse-papier CopyQ** : CopyQ démarre automatiquement et garde l'historique des 100 derniers éléments copiés. Ouvre le terminal avec **Ctrl+Alt+T** et tape `copyq show` pour afficher cet historique. Choisis un élément pour le remettre dans le presse-papier, puis colle-le avec **Ctrl+V**.
 
 **Icônes toujours présentes sur le Bureau**
 

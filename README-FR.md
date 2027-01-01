@@ -1,3 +1,5 @@
+> **Version actuelle : Mini IA Code 0.1.5 (Debian 12)** — llama.cpp avec Qwen3.5 4B (code) et LFM3 1.7B (discussion). Voir le [guide d'installation en français](GUIDE-INSTALLATION-FR.md), l'[English installation guide](INSTALL-GUIDE-EN.md) et les [sources Debian](debian/). L'ISO complète est disponible **uniquement sur MEGA** : [télécharger l'ISO](https://mega.nz/file/ylIxnTTC#a1wlD3XZqiafPqxoIVyulG9hPm0reYD5zvt6NDB-5m4). Les informations ci-dessous décrivent principalement les versions précédentes.
+
 > **Nouvelle édition légère (2 Go RAM)** : pour **Azatoth 0.1.4 mini** (Void Linux + IceWM + llama.cpp + discussions persistantes et cache KV), voir le [Guide d'installation Azatoth 0.1.4 mini (FR)](azatoth/GUIDE-INSTALLATION-AZATOTH-FR.md) et la [Configuration requise (FR)](azatoth/CONFIG-REQUISE-AZATOTH-FR.md).
 
 # Mini IA Code — une mini distribution Linux pour coder avec une IA, hors ligne

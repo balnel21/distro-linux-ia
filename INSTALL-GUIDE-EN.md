@@ -13,9 +13,23 @@ Only one model is loaded at a time.
 
 ## What you need
 
-- A PC with **8 GB of RAM**, BIOS or UEFI. **Secure Boot can stay enabled**: Mini IA Code 0.1.5 boots through Debian's signed chain (shim signed by Microsoft, then GRUB signed by Debian).
-- A USB stick of at least **8 GB** (16 GB recommended if you want to keep your projects). **Everything on the stick will be erased.**
+Minimum:
+
+- A 64-bit (amd64) PC, BIOS or UEFI.
+- A USB stick of at least **16 GB**, because the ISO is 4.7 GB. **Everything on the stick will be erased.**
 - About 5 GB of free disk space to download the ISO (4.7 GB).
+
+Recommended:
+
+- **8 GB of RAM**.
+- A USB stick of 16 GB or more, especially to use persistence and keep your projects.
+
+Memory measured in an 8 GB virtual machine:
+
+- About **1.2 GB** used at idle, right after boot.
+- **llama-server**: about **2.9 to 3.0 GB** with Qwen3.5 4B (Code), and about **1.2 GB** with LFM3 1.7B (Discussion). Only one model is loaded at a time.
+
+**Secure Boot can stay enabled**: Mini IA Code 0.1.5 boots through Debian's signed chain (shim signed by Microsoft, then GRUB signed by Debian). No key enrollment is needed.
 
 ## 1. Download the ISO
 
@@ -29,7 +43,7 @@ On GitHub (repository `balnel21/distro-linux-ia`, *Releases*, tag `v0.1.5`) you 
 - `verifier-mini-ia-code-0.1.5.bat`: a Windows script that checks the ISO;
 - `mini-ia-code-0.1.5-sources.zip`: the sources and the guides.
 
-The MEGA link is given in the v0.1.5 release notes.
+**[Download mini-ia-code-0.1.5.iso from MEGA](https://mega.nz/file/ylIxnTTC#a1wlD3XZqiafPqxoIVyulG9hPm0reYD5zvt6NDB-5m4)**
 
 ## 2. Check the ISO
 
@@ -116,9 +130,9 @@ Without persistence (option A), saved applications disappear at shutdown. With p
 - **Discussion**: LFM3 1.7B, to ask questions and chat.
 - **Automatique** (Automatic): the default. A coding request uses the code model, a conversational question uses the conversation model. Switching models takes a few seconds.
 
-**Code tester**: the **Testeur de code** icon is always on the Desktop. It opens the preview of the code in a separate window. The **"Tester le code"** button in the AI panel opens it too.
+**Code tester**: the **Testeur de code** icon is always on the Desktop. It opens the code preview and JavaScript errors in a separate desktop application, which you can close. The **"Tester le code"** button in the AI panel opens it too.
 
-**CopyQ clipboard**: CopyQ keeps the history of what you copy. Its icon is in the notification area.
+**CopyQ clipboard**: CopyQ starts automatically and keeps the history of the last 100 copied items. Open the terminal with **Ctrl+Alt+T** and type `copyq show` to show this history. Choose an item to put it back in the clipboard, then paste it with **Ctrl+V**.
 
 **Icons always on the Desktop**
 
