@@ -1,36 +1,52 @@
-> **Nouvelle édition légère (2 Go RAM)** : pour **Azatoth 0.1.3 mini** (Void Linux + IceWM + llama.cpp), voir le [Guide d'installation Azatoth 0.1.3 mini (FR)](azatoth/GUIDE-INSTALLATION-AZATOTH-FR.md).
+> **Édition légère (2 Go de RAM)** : pour **Azatoth mini** (Void Linux + IceWM + llama.cpp), voir le [Guide d'installation Azatoth (FR)](azatoth/GUIDE-INSTALLATION-AZATOTH-FR.md).
 
-# Guide d'installation de Mini IA Code (v0.1.2)
+# Guide d'installation de Mini IA Code 0.1.5
 
 Mini IA Code est une mini distribution Linux (Debian 12) avec une IA de programmation en français, qui fonctionne **hors ligne**. Ce guide explique, pas à pas, comment la mettre sur une clé USB, démarrer dessus, et éventuellement l'installer sur le disque dur.
 
+La version 0.1.5 est prévue pour les PC avec **8 Go de RAM**. Elle contient deux IA locales, servies par **llama.cpp** :
+
+- **Qwen3.5 4B** pour le code ;
+- **LFM3 1.7B** pour la discussion.
+
+Un seul modèle est chargé à la fois.
+
 ## Ce qu'il te faut
 
-- Un PC Windows (les étapes Rufus sont décrites pour Windows).
+- Un PC avec **8 Go de RAM**, en BIOS ou en UEFI. **Secure Boot peut rester activé** : Mini IA Code 0.1.5 démarre avec la chaîne signée de Debian (shim signé par Microsoft, puis GRUB signé par Debian).
 - Une clé USB d'au moins **8 Go** (16 Go conseillé si tu veux garder tes projets). **Tout le contenu de la clé sera effacé.**
-- Environ 3 Go d'espace disque pour télécharger les fichiers.
+- Environ 5 Go d'espace disque pour télécharger l'ISO (4,7 Go).
 
-## 1. Télécharger les fichiers
+## 1. Télécharger l'ISO
 
-Sur la page de la version v0.1.2 de GitHub (dépôt `balnel21/distro-linux-ia`, rubrique *Releases*), télécharge :
+L'ISO complète de Mini IA Code 0.1.5 est disponible **uniquement sur MEGA**, dans le dossier **Mini IA Code** :
 
-- `mini-ia-code-v0.1.2.iso.001`
-- `mini-ia-code-v0.1.2.iso.002`
-- `assembler-v0.1.2.bat`
+- `mini-ia-code-0.1.5.iso`
 
-Mets les 3 fichiers dans le **même dossier**.
+Sur GitHub (dépôt `balnel21/distro-linux-ia`, rubrique *Releases*, version `v0.1.5`), tu trouves seulement :
 
-## 2. Assembler l'ISO avec le fichier .bat
+- `mini-ia-code-0.1.5.iso.sha256` : l'empreinte SHA256 de l'ISO ;
+- `verifier-mini-ia-code-0.1.5.bat` : un script Windows qui vérifie l'ISO ;
+- `mini-ia-code-0.1.5-sources.zip` : les sources et les guides.
 
-1. Double-clique sur `assembler-v0.1.2.bat`.
-2. Il recolle les deux morceaux et crée `mini-ia-code-v0.1.2.iso`.
-3. Il affiche ensuite l'empreinte **SHA256** de l'ISO et l'empreinte attendue. **Les deux doivent être identiques.** Si elles sont différentes, un téléchargement est incomplet : retélécharge les morceaux et recommence.
+Le lien MEGA est indiqué dans les notes de la version v0.1.5.
 
-Sous Linux ou macOS, sans le .bat :
+## 2. Vérifier l'ISO
+
+Sous Windows, mets `mini-ia-code-0.1.5.iso` et `verifier-mini-ia-code-0.1.5.bat` dans le **même dossier**, puis double-clique sur le .bat. Il affiche l'empreinte attendue et celle du fichier : **OK** si l'ISO est intacte.
+
+Sous Linux ou macOS :
 
 ```
-cat mini-ia-code-v0.1.2.iso.001 mini-ia-code-v0.1.2.iso.002 > mini-ia-code-v0.1.2.iso
-sha256sum mini-ia-code-v0.1.2.iso
+sha256sum mini-ia-code-0.1.5.iso
+```
+
+Compare le résultat avec le contenu de `mini-ia-code-0.1.5.iso.sha256`.
+
+SHA256 de `mini-ia-code-0.1.5.iso` (4 744 806 400 octets) :
+
+```
+ba9c9329148f72ba7078ae1b9e341b0e362a4551f929f49ff9565b6b8e42f594
 ```
 
 ## 3. Écrire l'ISO sur la clé USB
@@ -39,7 +55,7 @@ sha256sum mini-ia-code-v0.1.2.iso
 
 1. Télécharge Rufus sur https://rufus.ie et lance-le.
 2. Dans **Périphérique**, choisis ta clé USB.
-3. Clique sur **SÉLECTION** et choisis `mini-ia-code-v0.1.2.iso`.
+3. Clique sur **SÉLECTION** et choisis `mini-ia-code-0.1.5.iso`.
 4. Clique sur **DÉMARRER**. Si Rufus demande le mode d'écriture, choisis **Écrire en mode image DD**.
 5. Accepte l'effacement de la clé et attends la fin.
 
@@ -52,12 +68,10 @@ Avec cette option, la clé fonctionne, mais **les projets enregistrés sont perd
 3. Clique sur **DÉMARRER** et choisis **Écrire en mode image ISO** (pas DD), sinon la persistance n'est pas créée.
 4. Rufus crée une partition nommée `persistence`. Mini IA Code démarre avec l'option `persistence`, donc les projets enregistrés sont conservés après un redémarrage.
 
-> **Attention :** les clés écrites avec la **v0.1.0** n'utilisaient jamais la partition persistante, même si Rufus l'avait créée. Il faut **réécrire la clé avec la v0.1.2** pour que les projets soient conservés.
-
 ### Option C : Ventoy
 
 1. Installe Ventoy sur la clé (https://www.ventoy.net, `Ventoy2Disk.exe` sous Windows).
-2. Copie `mini-ia-code-v0.1.2.iso` sur la clé, comme un fichier ordinaire.
+2. Copie `mini-ia-code-0.1.5.iso` sur la clé, comme un fichier ordinaire.
 3. Démarre sur la clé et choisis l'ISO dans le menu Ventoy.
 
 Pour la persistance avec Ventoy, voir la section « Garder ses applications » du README-FR.md.
@@ -65,7 +79,7 @@ Pour la persistance avec Ventoy, voir la section « Garder ses applications » d
 ### Sous Linux
 
 ```
-sudo dd if=mini-ia-code-v0.1.2.iso of=/dev/sdX bs=4M status=progress conv=fsync
+sudo dd if=mini-ia-code-0.1.5.iso of=/dev/sdX bs=4M status=progress conv=fsync
 ```
 
 Remplace `/dev/sdX` par ta clé (vérifie bien la lettre : tout son contenu sera effacé).
@@ -74,8 +88,8 @@ Remplace `/dev/sdX` par ta clé (vérifie bien la lettre : tout son contenu sera
 
 1. Laisse la clé branchée et redémarre le PC.
 2. Juste au démarrage, appuie plusieurs fois sur la touche du **menu de démarrage** : souvent **F12**, **F8**, **F11**, **Échap** ou **Suppr** selon la marque (Dell : F12, HP : F9 ou Échap, Lenovo : F12, Asus : Échap ou F8, Acer : F12).
-3. Choisis la clé USB dans la liste.
-4. Si le PC refuse de démarrer sur la clé, désactive **Secure Boot** dans le BIOS/UEFI (touche Suppr ou F2 au démarrage).
+3. Choisis la clé USB dans la liste. En UEFI, choisis l'entrée **UEFI** de la clé si les deux sont proposées.
+4. **Secure Boot** peut rester activé. Il n'y a aucune clé à enregistrer : shim et GRUB sont ceux de Debian, déjà reconnus par les PC Secure Boot.
 
 Pour revenir à Windows : éteins le PC, retire la clé, rallume.
 
@@ -84,7 +98,7 @@ Pour revenir à Windows : éteins le PC, retire la clé, rallume.
 1. Le menu de démarrage de Mini IA Code s'affiche. Laisse **« Live system (amd64) »** sélectionné et appuie sur **Entrée**.
 2. Le démarrage peut prendre quelques minutes, surtout sur une clé USB lente.
 3. L'**Atelier IA Code** s'ouvre en plein écran : l'IA et l'éditeur de code à gauche, le **Bureau** à droite.
-4. Attends que l'état indique que l'IA est prête avant de lui demander une application.
+4. Attends que l'état indique **« IA prête »** avant de lui demander une application.
 
 ### Enregistrer une application
 
@@ -94,7 +108,17 @@ Pour revenir à Windows : éteins le PC, retire la clé, rallume.
 
 Sans persistance (option A), les applications enregistrées disparaissent à l'extinction. Avec la persistance (option B), elles sont toujours là après un redémarrage.
 
-## Utilisation (nouveautés de la v0.1.2)
+## Utilisation
+
+**Modes de l'IA** : dans le panneau de l'IA, trois boutons choisissent le modèle :
+
+- **Code** : Qwen3.5 4B, pour écrire ou corriger du HTML, du CSS et du JavaScript.
+- **Discussion** : LFM3 1.7B, pour poser des questions et discuter.
+- **Automatique** : le mode par défaut. Une demande de code utilise le modèle de code, une question de discussion utilise le modèle de discussion. Le changement de modèle prend quelques secondes.
+
+**Testeur de code** : l'icône **Testeur de code** est toujours présente sur le Bureau. Elle ouvre l'aperçu du code dans une fenêtre à part. Le bouton **« Tester le code »** du panneau de l'IA l'ouvre aussi.
+
+**Presse-papier CopyQ** : CopyQ garde l'historique de ce que tu copies. Son icône est dans la zone de notification, et le raccourci pour ouvrir l'historique est indiqué dans ses préférences.
 
 **Icônes toujours présentes sur le Bureau**
 
@@ -110,9 +134,9 @@ Sans persistance (option A), les applications enregistrées disparaissent à l'e
 
 **Épingler une application** : clic droit sur l'icône d'une application, puis **« Retirer du Bureau »** (elle reste dans le dossier Applications) ou **« Épingler au Bureau »**.
 
-**Copier / coller** : **Ctrl+C**, **Ctrl+X** et **Ctrl+V** fonctionnent dans le traitement de texte, la discussion avec l'IA, l'éditeur de code et les fenêtres des applications, et d'une fenêtre à l'autre. Un clic droit dans ces zones affiche le menu **Couper / Copier / Coller**.
+**Copier / coller** : **Ctrl+C**, **Ctrl+X** et **Ctrl+V** fonctionnent dans tout le système, d'une application à l'autre : traitement de texte, discussion avec l'IA, éditeur de code, testeur de code et fenêtres des applications. Un clic droit affiche le menu **Couper / Copier / Coller**.
 
-**Fermer les fenêtres** : chaque fenêtre (traitement de texte, dossiers, applications) a un bouton **« ✕ Fermer »**. Le panneau de l'IA, lui, ne peut jamais être fermé : on peut seulement le réduire avec **« ◀ Réduire »** et le rouvrir avec **« ✦ IA »**.
+**Fermer les fenêtres** : chaque fenêtre (traitement de texte, dossiers, applications, testeur) a un bouton **« ✕ Fermer »**. Le panneau de l'IA, lui, ne peut jamais être fermé : on peut seulement le réduire avec **« ◀ Réduire »** et le rouvrir avec **« ✦ IA »**.
 
 **Clavier** : en haut du panneau de l'IA, le sélecteur **⌨** permet de choisir **AZERTY (fr)**, **QWERTY (us)** ou **Español (es)**. **Alt+Maj** passe aussi d'une disposition à l'autre. Le choix est conservé après un redémarrage (avec la persistance).
 
@@ -133,6 +157,8 @@ Tu peux aussi lancer l'installateur depuis le Bureau avec **Ctrl+Alt+I**.
 
 Une fois installé, le compte est : utilisateur `ia`, mot de passe `live`.
 
+En UEFI, l'installation complète écrit le chargeur de démarrage signé et une copie de secours dans `EFI/BOOT`, avec son fichier `grub.cfg`, pour que le disque démarre même si le micrologiciel n'a pas d'entrée de démarrage enregistrée. L'installation à côté de Windows ne touche pas à `EFI/BOOT`, qui peut être utilisé par Windows : elle ajoute seulement l'entrée de démarrage **MiniIACode**.
+
 ### Précautions pour installer à côté de Windows
 
 - **Fais une sauvegarde** de tes fichiers importants avant toute installation.
@@ -144,5 +170,6 @@ Une fois installé, le compte est : utilisateur `ia`, mot de passe `live`.
 
 ## Limites connues
 
-- L'installation a été testée uniquement en machine virtuelle (QEMU), en mode **BIOS**. L'installation en **UEFI n'a pas été testée**, ni sur un vrai PC Windows.
+- Les démarrages et l'installation ont été testés en machine virtuelle (QEMU) : live en BIOS, live en UEFI avec Secure Boot activé, et installation complète sur un disque vierge en UEFI avec Secure Boot activé, puis démarrage du disque installé sans la clé. L'installation à côté de Windows et l'installation sur un vrai PC n'ont pas été testées.
+- Le testeur de code peut afficher une erreur JavaScript venant de son exemple de départ quand on remplace le HTML : c'est seulement cosmétique.
 - En cas de doute, utilise la clé USB : elle ne modifie jamais le disque dur.

@@ -1,0 +1,3 @@
+#!/bin/sh
+# Ouvre l'installateur dans une fenêtre de terminal
+exec xterm -fa Monospace -fs 12 -geometry 110x34 -T "Installer Mini IA Code" -e sudo /usr/local/bin/ia-installer

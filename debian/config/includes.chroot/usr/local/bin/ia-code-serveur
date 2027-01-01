@@ -1,0 +1,25 @@
+#!/bin/sh
+# Lance le serveur de l'interface sous l'utilisateur de la session live,
+# pour que les projets soient écrits dans son dossier personnel (persistant).
+U="$(awk -F= '/^LIVE_USERNAME=/{gsub(/"/,"",$2); print $2}' /etc/live/config.conf.d/mini-ia.conf 2>/dev/null)"
+[ -n "$U" ] || U=ia
+i=0
+while ! id "$U" >/dev/null 2>&1 && [ $i -lt 60 ]; do sleep 1; i=$((i+1)); done
+id "$U" >/dev/null 2>&1 || U=root
+H="$(getent passwd "$U" | cut -d: -f6)"
+mkdir -p "$H/Projets"
+# Le dossier peut appartenir à root (créé trop tôt) : on rend la main à l'utilisateur.
+chown -R "$U:$U" "$H/Projets" 2>/dev/null || true
+chmod u+rwx "$H/Projets" 2>/dev/null || true
+P="$H/Projets"
+if ! runuser -u "$U" -- /bin/sh -c "test -w \"$P\" && test -x \"$P\"" 2>/dev/null; then
+  # Toujours pas accessible : dossier de secours appartenant à l'utilisateur.
+  P="$H/.ia-projets"
+  mkdir -p "$P"
+  chown -R "$U:$U" "$P" 2>/dev/null || true
+  cp -n "$H/Projets/"*.json "$H/Projets/"*.html "$P/" 2>/dev/null || true
+  chown -R "$U:$U" "$P" 2>/dev/null || true
+fi
+export IA_PROJETS="$P" IA_PORT=8765 HOME="$H"
+cd /opt/ia-code
+exec start-stop-daemon --start --chuid "$U" --exec /usr/bin/python3 -- /opt/ia-code/serveur.py

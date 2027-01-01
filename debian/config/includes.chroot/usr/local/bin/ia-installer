@@ -1,0 +1,327 @@
+#!/bin/bash
+# Installateur de Mini IA Code sur le disque dur.
+#   sudo ia-installer                 mode interactif (menu en français)
+#   sudo ia-installer --full /dev/sda --yes
+#   sudo ia-installer --alongside /dev/sda --size 20 --yes
+set -uo pipefail
+
+MODE=""; DISK=""; SIZE_GB=20; YES=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --full) MODE=full; DISK="${2:-}"; shift 2;;
+    --alongside) MODE=alongside; DISK="${2:-}"; shift 2;;
+    --size) SIZE_GB="$2"; shift 2;;
+    --yes) YES=1; shift;;
+    *) echo "Option inconnue : $1"; exit 1;;
+  esac
+done
+
+if [ "$(id -u)" -ne 0 ]; then echo "Lance l'installateur avec sudo."; exit 1; fi
+
+if [ -d /sys/firmware/efi ]; then FIRMWARE=uefi; else FIRMWARE=bios; fi
+
+MEDIUM=""
+for d in /run/live/medium /lib/live/mount/medium /usr/lib/live/mount/medium; do
+  [ -f "$d/live/filesystem.squashfs" ] && MEDIUM="$d" && break
+done
+[ -n "$MEDIUM" ] || { echo "Support de démarrage introuvable (filesystem.squashfs)."; exit 1; }
+
+T=/target
+LOG=/var/log/ia-installer.log
+exec > >(tee -a "$LOG") 2>&1
+
+say() { echo; echo "== $*"; }
+die() { echo; echo "ERREUR : $*"; echo "Journal : $LOG"; exit 1; }
+
+list_disks() {
+  lsblk -dpno NAME,TYPE | awk '$2=="disk" && $1 !~ /loop|sr|zram|fd/ {print $1}' | while read -r d; do lsblk -dpno NAME,SIZE,MODEL "$d"; done
+}
+
+choose_disk() {
+  echo "Disques disponibles :"
+  list_disks | nl -w2 -s') '
+  local n
+  read -rp "Numéro du disque cible : " n
+  DISK=$(list_disks | sed -n "${n}p" | awk '{print $1}')
+  [ -b "$DISK" ] || die "Disque invalide"
+}
+
+interactive_menu() {
+  echo "==============================================="
+  echo "   Installer Mini IA Code sur ce PC"
+  echo "==============================================="
+  echo "Micrologiciel détecté : $FIRMWARE"
+  echo
+  echo "  1) Installer à côté de Windows (double démarrage)"
+  echo "  2) Utiliser tout le disque (EFFACE TOUT le disque)"
+  echo "  3) Quitter sans rien changer"
+  local c
+  read -rp "Ton choix : " c
+  case "$c" in
+    1) MODE=alongside;;
+    2) MODE=full;;
+    *) echo "Annulé."; exit 0;;
+  esac
+  choose_disk
+  if [ "$MODE" = alongside ]; then
+    read -rp "Place à donner à Mini IA Code, en Go (minimum 8, conseillé 20) [$SIZE_GB] : " s
+    [ -n "$s" ] && SIZE_GB="$s"
+  fi
+}
+
+confirm() {
+  [ "$YES" = 1 ] && return 0
+  echo
+  if [ "$MODE" = full ]; then
+    echo "ATTENTION : tout le contenu de $DISK sera EFFACÉ, y compris Windows et tes fichiers."
+  else
+    echo "La partition Windows de $DISK sera réduite de $SIZE_GB Go pour installer Mini IA Code à côté."
+    echo "Fais une sauvegarde avant. Windows doit avoir été arrêté complètement (démarrage rapide désactivé)."
+  fi
+  local a
+  read -rp "Tape OUI en majuscules pour continuer : " a
+  [ "$a" = "OUI" ] || { echo "Annulé, rien n'a été modifié."; exit 0; }
+}
+
+partname() {
+  case "$1" in
+    *[0-9]) echo "${1}p$2";;
+    *) echo "$1$2";;
+  esac
+}
+
+prepare_full() {
+  say "Préparation de $DISK (tout le disque)"
+  umount -R "$T" 2>/dev/null || true
+  wipefs -a "$DISK" || true
+  if [ "$FIRMWARE" = uefi ]; then
+    parted -s "$DISK" mklabel gpt
+    parted -s "$DISK" mkpart ESP fat32 1MiB 513MiB
+    parted -s "$DISK" set 1 esp on
+    parted -s "$DISK" mkpart MINIA ext4 513MiB 100%
+    ESP=$(partname "$DISK" 1); ROOT=$(partname "$DISK" 2)
+  else
+    parted -s "$DISK" mklabel msdos
+    parted -s "$DISK" mkpart primary ext4 1MiB 100%
+    parted -s "$DISK" set 1 boot on
+    ROOT=$(partname "$DISK" 1); ESP=""
+  fi
+  partprobe "$DISK" || true; sleep 2
+  mkfs.ext4 -q -F -L MINIA "$ROOT" || die "formatage impossible"
+  if [ -n "$ESP" ]; then mkfs.vfat -F32 -n EFI "$ESP" || die "formatage EFI impossible"; fi
+}
+
+prepare_alongside() {
+  say "Installation à côté de Windows sur $DISK"
+  ntfs=
+  ntfs=$(lsblk -rpno NAME,FSTYPE,SIZE "$DISK" | awk '$2=="ntfs"{print $1, $3}' | sort -k2 -h | tail -1 | awk '{print $1}')
+  [ -n "$ntfs" ] || die "Aucune partition Windows (NTFS) trouvée sur $DISK"
+  echo "Partition Windows : $ntfs"
+  local table
+  table=$(parted -s "$DISK" print | awk -F': ' '/Partition Table/{print $2}')
+  echo "Table de partitions : $table"
+  if [ "$FIRMWARE" = uefi ] && [ "$table" != gpt ]; then
+    die "Windows est en mode BIOS (table msdos) mais ce démarrage est UEFI. Démarre la clé en mode Legacy."
+  fi
+  if [ "$FIRMWARE" = bios ] && [ "$table" = gpt ]; then
+    die "Le disque est en GPT (Windows UEFI) mais ce démarrage est BIOS. Démarre la clé en mode UEFI."
+  fi
+  if [ "$table" = msdos ]; then
+    local nparts
+    nparts=$(parted -s "$DISK" print | awk '/^ *[0-9]+/{print $1}' | wc -l)
+    [ "$nparts" -lt 4 ] || die "Le disque a déjà 4 partitions principales : impossible d'en ajouter une."
+  fi
+  [ "$SIZE_GB" -ge 8 ] || die "Il faut au moins 8 Go pour Mini IA Code."
+
+  say "Vérification de la partition Windows"
+  ntfsresize --info --no-progress-bar "$ntfs" || die "Impossible de lire la partition Windows (BitLocker ? ou Windows en veille prolongée : démarre Windows puis arrête-le complètement)."
+
+  local cur_bytes new_bytes
+  cur_bytes=$(blockdev --getsize64 "$ntfs")
+  new_bytes=$(( cur_bytes - SIZE_GB * 1024 * 1024 * 1024 ))
+  [ "$new_bytes" -gt $(( 10 * 1024 * 1024 * 1024 )) ] || die "Pas assez de place dans la partition Windows."
+  local new_mib=$(( new_bytes / 1024 / 1024 ))
+
+  say "Réduction de Windows à $new_mib Mio"
+  ntfsresize --no-progress-bar --force --size "${new_mib}M" "$ntfs" || die "La réduction de Windows a échoué."
+
+  local start_mib num
+  num=${ntfs##*[!0-9]}
+  # parted refuse de réduire une partition en mode script (question sans réponse) : on utilise sfdisk.
+  local start_sector part_sectors
+  start_sector=$(sfdisk -d "$DISK" | awk -v d="$ntfs" '{sub(/:$/,"",$1)} $1==d {for(i=1;i<=NF;i++) { if ($i=="start=") v=$(i+1); else if ($i ~ /^start=[0-9]/) {v=$i; sub("start=","",v)} } gsub(/,/,"",v); print v; exit}')
+  [ -n "$start_sector" ] || die "début de la partition Windows introuvable"
+  part_sectors=$(( (new_mib + 2) * 2048 ))
+  echo ",$part_sectors" | sfdisk --no-reread -N "$num" "$DISK" || die "réduction de la partition Windows a échoué"
+  partprobe "$DISK" || true; sleep 2
+  local end_mib=$(( (start_sector + part_sectors) / 2048 ))
+  partprobe "$DISK" || true; sleep 2
+
+  if [ "$FIRMWARE" = uefi ]; then
+    parted -s "$DISK" unit MiB mkpart MINIA ext4 "$(( end_mib + 1 ))" 100%
+  else
+    parted -s "$DISK" unit MiB mkpart primary ext4 "$(( end_mib + 1 ))" 100%
+  fi
+  partprobe "$DISK" || true; sleep 2
+  local newnum
+  newnum=$(parted -s -m "$DISK" print | awk -F: 'END{print $1}')
+  ROOT=$(partname "$DISK" "$newnum")
+  [ -b "$ROOT" ] || die "Nouvelle partition introuvable"
+  mkfs.ext4 -q -F -L MINIA "$ROOT" || die "formatage impossible"
+  if [ "$FIRMWARE" = uefi ]; then
+    ESP=$(lsblk -rpno NAME,PARTTYPE "$DISK" | awk 'tolower($2)=="c12a7328-f81f-11d2-ba4b-00a0c93ec93b"{print $1; exit}')
+    [ -n "$ESP" ] || die "Partition EFI de Windows introuvable"
+    echo "Partition EFI existante : $ESP (conservée)"
+  else
+    ESP=""
+  fi
+}
+
+copy_system() {
+  say "Copie du système (quelques minutes)"
+  mkdir -p "$T"
+  mount "$ROOT" "$T" || die "montage impossible"
+  if [ -n "$ESP" ]; then mkdir -p "$T/boot/efi"; mount "$ESP" "$T/boot/efi" || die "montage EFI impossible"; fi
+  unsquashfs -f -d "$T" "$MEDIUM/live/filesystem.squashfs" || die "copie du système échouée"
+  say "Copie du modèle d'IA"
+  mkdir -p "$T/opt/modeles"
+  cp -a "$MEDIUM/modeles/." "$T/opt/modeles/" || die "copie des modèles échouée"
+}
+
+configure_target() {
+  say "Configuration du système installé"
+  for m in dev dev/pts proc sys run; do mount --bind "/$m" "$T/$m"; done
+  rm -f "$T/etc/systemd/system/multi-user.target.wants/ia-modeles.service"
+  mkdir -p "$T/etc/systemd/system/multi-user.target.wants"
+  ln -sf /etc/systemd/system/ia-session.service "$T/etc/systemd/system/multi-user.target.wants/ia-session.service"
+  ln -sf /lib/systemd/system/getty@.service "$T/etc/systemd/system/getty.target.wants/getty@tty1.service"
+  rm -f "$T/etc/ia-code/diagnostic"
+  if ! chroot "$T" id ia >/dev/null 2>&1; then
+    chroot "$T" useradd -m -s /bin/bash -c "Atelier IA Code" ia
+  fi
+  echo "ia:live" | chroot "$T" chpasswd
+  chroot "$T" usermod -aG sudo ia || true
+  getent group autologin >/dev/null || chroot "$T" groupadd -r autologin || true
+  chroot "$T" usermod -aG autologin ia || true
+  mkdir -p "$T/home/ia/Projets"
+  chroot "$T" chown -R ia:ia /home/ia
+  chroot "$T" chmod -R a+rX /opt/modeles /opt/llama
+  sed -i -e 's/^NODM_ENABLED=.*/NODM_ENABLED=true/' -e 's/^NODM_USER=.*/NODM_USER=ia/' "$T/etc/default/nodm"
+  echo "mini-ia-code" > "$T/etc/hostname"
+  local ru eu
+  ru=$(blkid -s UUID -o value "$ROOT")
+  echo "UUID=$ru / ext4 errors=remount-ro 0 1" > "$T/etc/fstab"
+  if [ -n "$ESP" ]; then
+    eu=$(blkid -s UUID -o value "$ESP")
+    echo "UUID=$eu /boot/efi vfat umask=0077 0 1" >> "$T/etc/fstab"
+  fi
+  chroot "$T" env DEBIAN_FRONTEND=noninteractive dpkg --purge live-boot live-boot-initramfs-tools live-config live-config-systemd 2>&1 | tail -5 || true
+  chroot "$T" update-initramfs -u -k all || die "initramfs impossible"
+
+  say "Installation du chargeur de démarrage GRUB ($FIRMWARE)"
+  # /etc/default/grub peut être absent (paquet grub2-common seul) : on le crée.
+  [ -f "$T/etc/default/grub" ] || printf 'GRUB_DEFAULT=0\nGRUB_TIMEOUT=5\nGRUB_DISTRIBUTOR="Mini IA Code"\nGRUB_CMDLINE_LINUX_DEFAULT=""\nGRUB_CMDLINE_LINUX=""\n' > "$T/etc/default/grub"
+  sed -i 's/^GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR="Mini IA Code"/' "$T/etc/default/grub"
+  grep -q '^GRUB_DISTRIBUTOR=' "$T/etc/default/grub" || echo 'GRUB_DISTRIBUTOR="Mini IA Code"' >> "$T/etc/default/grub"
+  if [ "$MODE" = alongside ]; then
+    sed -i 's/^GRUB_DISABLE_OS_PROBER=.*/GRUB_DISABLE_OS_PROBER=false/' "$T/etc/default/grub"
+    grep -q '^GRUB_DISABLE_OS_PROBER=false' "$T/etc/default/grub" || echo 'GRUB_DISABLE_OS_PROBER=false' >> "$T/etc/default/grub"
+    # Entrée Windows de secours (affichée si os-prober ne trouve pas Windows)
+    WINUUID=$(blkid -s UUID -o value "$ntfs")
+    if [ "$FIRMWARE" = uefi ]; then
+      ESPUUID=$(blkid -s UUID -o value "$ESP")
+      cat > "$T/etc/grub.d/31_windows_mini_ia" <<WIN
+#!/bin/sh
+exec tail -n +3 \$0
+menuentry "Windows" --class windows --class os {
+  insmod part_gpt
+  insmod fat
+  search --no-floppy --fs-uuid --set=root $ESPUUID
+  chainloader /EFI/Microsoft/Boot/bootmgfw.efi
+}
+WIN
+    else
+      cat > "$T/etc/grub.d/31_windows_mini_ia" <<WIN
+#!/bin/sh
+exec tail -n +3 \$0
+menuentry "Windows" --class windows --class os {
+  insmod part_msdos
+  insmod ntfs
+  insmod chain
+  search --no-floppy --fs-uuid --set=root $WINUUID
+  chainloader +1
+}
+WIN
+    fi
+    chmod 755 "$T/etc/grub.d/31_windows_mini_ia"
+  fi
+  if [ "$FIRMWARE" = uefi ]; then
+    # 0.1.5 : GRUB signé par Debian + shim signé par Microsoft, pour démarrer avec Secure Boot activé
+    if [ "$MODE" = full ]; then
+      chroot "$T" grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=MiniIACode --uefi-secure-boot --recheck || die "grub-install UEFI a échoué"
+      # Copie de secours pour les micrologiciels qui démarrent EFI/BOOT/BOOTX64.EFI
+      mkdir -p "$T/boot/efi/EFI/BOOT"
+      cp -f "$T/boot/efi/EFI/MiniIACode/shimx64.efi" "$T/boot/efi/EFI/BOOT/BOOTX64.EFI" 2>/dev/null || true
+      cp -f "$T/boot/efi/EFI/MiniIACode/grubx64.efi" "$T/boot/efi/EFI/BOOT/grubx64.efi" 2>/dev/null || true
+      cp -f "$T/boot/efi/EFI/MiniIACode/mmx64.efi" "$T/boot/efi/EFI/BOOT/mmx64.efi" 2>/dev/null || true
+      # grub.cfg à côté du GRUB de secours : sans lui, EFI/BOOT/BOOTX64.EFI tombe dans le shell GRUB
+      # (cas des micrologiciels sans entrée NVRAM « MiniIACode »)
+      if [ -f "$T/boot/efi/EFI/MiniIACode/grub.cfg" ]; then
+        cp -f "$T/boot/efi/EFI/MiniIACode/grub.cfg" "$T/boot/efi/EFI/BOOT/grub.cfg" || die "copie de grub.cfg vers EFI/BOOT impossible"
+      else
+        die "EFI/MiniIACode/grub.cfg introuvable après grub-install"
+      fi
+    else
+      # À côté de Windows : ne pas toucher à EFI/BOOT (utilisé par Windows), entrée NVRAM seulement
+      chroot "$T" grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=MiniIACode --uefi-secure-boot --no-extra-removable --recheck || die "grub-install UEFI a échoué"
+    fi
+  else
+    chroot "$T" grub-install --target=i386-pc --recheck "$DISK" || die "grub-install BIOS a échoué"
+  fi
+  chroot "$T" update-grub || die "update-grub a échoué"
+  if [ "$FIRMWARE" = uefi ]; then
+    # 0.1.5 : créer l'entrée de démarrage « MiniIACode » si les variables UEFI sont accessibles.
+    # (/sys est monté sans ses sous-montages : efivarfs peut manquer dans le chroot)
+    EFIVARS_MONTE=0
+    if [ -d /sys/firmware/efi ] && [ -z "$(ls -A "$T/sys/firmware/efi/efivars" 2>/dev/null)" ]; then
+      mkdir -p "$T/sys/firmware/efi/efivars"
+      if mount -t efivarfs efivarfs "$T/sys/firmware/efi/efivars" 2>/dev/null || mount --bind /sys/firmware/efi/efivars "$T/sys/firmware/efi/efivars" 2>/dev/null; then
+        EFIVARS_MONTE=1
+      fi
+    fi
+    if [ -d /sys/firmware/efi ] && [ -n "$(ls -A "$T/sys/firmware/efi/efivars" 2>/dev/null)" ]; then
+      esp_num=$(cat "/sys/class/block/$(basename "$ESP")/partition" 2>/dev/null || echo 1)
+      if chroot "$T" efibootmgr 2>/dev/null | grep -q 'MiniIACode'; then
+        echo "Entrée de démarrage UEFI « MiniIACode » présente."
+      elif chroot "$T" efibootmgr -c -d "$DISK" -p "$esp_num" -L "MiniIACode" -l '\EFI\MiniIACode\shimx64.efi' >/dev/null 2>&1; then
+        echo "Entrée de démarrage UEFI « MiniIACode » créée."
+      else
+        echo "Entrée de démarrage UEFI non créée (le démarrage de secours EFI/BOOT sera utilisé)."
+      fi
+    else
+      echo "Variables UEFI non accessibles : pas d'entrée NVRAM, démarrage par EFI/BOOT."
+    fi
+  fi
+}
+
+finish() {
+  sync
+  [ "${EFIVARS_MONTE:-0}" = 1 ] && umount "$T/sys/firmware/efi/efivars" 2>/dev/null || true
+  for m in dev/pts dev proc sys run; do umount "$T/$m" 2>/dev/null || true; done
+  [ -n "$ESP" ] && umount "$T/boot/efi" 2>/dev/null || true
+  umount "$T" 2>/dev/null || true
+  say "Installation terminée."
+  echo "Tu peux redémarrer et retirer la clé USB."
+  echo "Connexion : utilisateur ia, mot de passe live."
+  if [ "$MODE" = alongside ]; then
+    echo "Au démarrage, le menu GRUB propose Mini IA Code et Windows."
+  fi
+}
+
+[ -n "$MODE" ] || interactive_menu
+[ -n "$DISK" ] && [ -b "$DISK" ] || die "Disque non précisé"
+confirm
+if [ "$MODE" = full ]; then prepare_full; else prepare_alongside; fi
+copy_system
+configure_target
+finish

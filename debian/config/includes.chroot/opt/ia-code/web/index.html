@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Atelier IA Code</title>
+<meta name="version" content="Mini IA Code 0.1.5">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="espace" class="espace">
+
+<!-- ===== Moitié gauche : l'IA ===== -->
+<section id="panneauIA" class="moitie ia">
+<header>
+  <div class="marque">Atelier IA Code <span class="discret">0.1.5</span></div>
+  <div class="projet-zone">
+    <input id="nomProjet" type="text" placeholder="Nom de l'application" maxlength="80" spellcheck="false">
+    <button id="btnNouveau" title="Nouvelle application vide">Nouveau</button>
+    <button id="btnSauver" class="principal" title="Enregistrer l'application et l'ajouter au Bureau (Ctrl+S)">Enregistrer</button>
+    <button id="btnOuvrir">Ouvrir…</button>
+    <button id="btnExporter" title="Télécharger l'application en un seul fichier HTML">Exporter</button>
+  </div>
+  <div id="etat" class="etat">Vérification…</div>
+  <button id="btnReplier" title="Réduire le panneau IA pour laisser tout l'écran au Bureau">◀ Réduire</button>
+</header>
+
+<main>
+  <section class="panneau chat">
+    <div class="titre-panneau">Assistant <span class="discret">HTML · CSS · JS</span></div>
+    <div id="messages" class="messages">
+      <div class="msg assistant"><div class="bulle">Bonjour ! Décris l'application ou la page que tu veux créer, par exemple : « Fais un jeu de morpion à deux joueurs ». Je réponds en français et je te propose le code, que tu peux insérer dans l'éditeur d'un clic. Quand tu enregistres une application, elle apparaît sur le Bureau, à droite.</div></div>
+    </div>
+    <div class="saisie">
+      <div class="modes" id="modesIA" title="Modèle utilisé par l'IA">
+        <span class="discret">Mode :</span>
+        <button type="button" data-mode="code" title="Qwen3.5 4B : crée et corrige des applications">Code</button>
+        <button type="button" data-mode="discussion" title="LFM3 1.7B : discussion">Discussion</button>
+        <button type="button" data-mode="auto" title="Choisit tout seul le modèle Code ou Discussion">Automatique</button>
+        <span id="etatMode" class="etat-mode"></span>
+      </div>
+      <label class="case"><input type="checkbox" id="joindreCode" checked> Joindre mon code actuel</label>
+      <textarea id="question" rows="3" placeholder="Ta demande… (Entrée pour envoyer, Maj+Entrée pour un retour à la ligne)"></textarea>
+      <div class="ligne-boutons">
+        <button id="btnEffacerChat">Effacer la discussion</button>
+        <button id="btnStop" hidden>Arrêter</button>
+        <button id="btnEnvoyer" class="principal">Envoyer</button>
+      </div>
+    </div>
+  </section>
+
+  <div class="bas">
+  <section class="panneau editeur">
+    <div class="titre-panneau onglets">
+      <button class="onglet actif" data-onglet="html">HTML</button>
+      <button class="onglet" data-onglet="css">CSS</button>
+      <button class="onglet" data-onglet="js">JS</button>
+      <span class="espace"></span>
+      <button id="btnApercu" title="Ouvrir le testeur de code (application de bureau)">🧪 Tester le code</button>
+    </div>
+    <div class="barre-enregistrer">
+      <button id="btnSauverCode" class="principal btn-sauver-code" title="Enregistrer l'application et l'ajouter au Bureau (Ctrl+S)">💾 Enregistrer sur le Bureau</button>
+      <button id="btnExporterCode" title="Télécharger l'application en un seul fichier HTML">⬇ Exporter</button>
+      <span class="discret">Ctrl+S</span>
+    </div>
+    <div class="zone-code">
+      <textarea id="code-html" class="code" spellcheck="false" data-lang="html"></textarea>
+      <textarea id="code-css" class="code" spellcheck="false" data-lang="css" hidden></textarea>
+      <textarea id="code-js" class="code" spellcheck="false" data-lang="js" hidden></textarea>
+    </div>
+  </section>
+
+
+  </div>
+</main>
+</section>
+
+<!-- ===== Moitié droite : le Bureau ===== -->
+<section id="bureau" class="moitie bureau">
+  <div class="barre-bureau">
+    <button id="btnIA" class="principal" title="Afficher le panneau IA">✦ IA</button>
+    <span class="titre-bureau">Bureau</span>
+    <span id="nbApplis" class="discret"></span>
+    <span class="espace"></span>
+    <span class="discret">Double-clic sur une icône pour lancer l'application · clic droit pour les options</span>
+  </div>
+  <div id="icones" class="icones"></div>
+  <div id="fenetres"></div>
+  <div id="barreTaches" class="barre-taches"></div>
+</section>
+
+</div>
+
+<div id="menuCtx" class="menu-ctx" hidden>
+  <button data-action="lancer">Lancer</button>
+  <button data-action="fenetre">Ouvrir dans une fenêtre</button>
+  <button data-action="modifier">Modifier avec l'IA</button>
+  <button data-action="renommer">Renommer…</button>
+  <button data-action="exporter">Exporter…</button>
+  <button data-action="supprimer" class="danger">Supprimer</button>
+</div>
+
+<dialog id="dlgOuvrir">
+  <h2>Ouvrir une application</h2>
+  <p id="dossierProjets" class="discret"></p>
+  <ul id="listeProjets"></ul>
+  <div class="ligne-boutons"><button id="btnFermerDlg">Fermer</button></div>
+</dialog>
+<div id="toast" hidden></div>
+<script src="app.js"></script>
+<script src="modes.js"></script>
+<script src="bureau12.js"></script>
+<script src="bureau.js"></script>
+</body>
+</html>

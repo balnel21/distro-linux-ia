@@ -1,0 +1,11 @@
+#!/bin/sh
+set -e
+sed -i 's/^# *fr_FR.UTF-8 UTF-8/fr_FR.UTF-8 UTF-8/' /etc/locale.gen
+locale-gen
+chmod -R a+rX /opt/llama /opt/modeles
+systemctl enable ia-modeles.service
+systemctl enable ia-code.service
+systemctl enable ia-diagnostic.service
+systemctl enable ia-install-boot.service
+systemctl set-default graphical.target || true
+systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target || true

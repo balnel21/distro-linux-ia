@@ -1,0 +1,26 @@
+#!/bin/sh
+# Ajoute l'entrée « Installer Mini IA Code sur ce PC » aux menus de démarrage BIOS et UEFI.
+set -e
+if [ -f isolinux/live.cfg ]; then
+  if ! grep -q ia.install isolinux/live.cfg; then
+    cat >> isolinux/live.cfg <<'EOF'
+
+label install-amd64
+	menu label ^Installer Mini IA Code sur ce PC
+	linux /live/vmlinuz
+	initrd /live/initrd.img
+	append boot=live components username=ia hostname=mini-ia-code locales=fr_FR.UTF-8 keyboard-layouts=fr timezone=Europe/Paris persistence ia.install
+EOF
+  fi
+fi
+for f in boot/grub/grub.cfg boot/grub/loopback.cfg; do
+  [ -f "$f" ] || continue
+  grep -q ia.install "$f" && continue
+  cat >> "$f" <<'EOF'
+
+menuentry "Installer Mini IA Code sur ce PC" {
+	linux	/live/vmlinuz ia.install boot=live components username=ia hostname=mini-ia-code locales=fr_FR.UTF-8 keyboard-layouts=fr timezone=Europe/Paris persistence
+	initrd	/live/initrd.img
+}
+EOF
+done

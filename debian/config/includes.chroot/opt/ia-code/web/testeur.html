@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Testeur de code</title>
+<style>
+  html,body{margin:0;height:100%;font-family:"DejaVu Sans",sans-serif;background:#1b2430;color:#e6edf5}
+  body{display:flex;flex-direction:column}
+  header{display:flex;align-items:center;gap:10px;padding:6px 10px;background:#243244;border-bottom:1px solid #3a4a60}
+  header .titre{font-weight:bold}
+  header .espace{flex:1}
+  button{background:#34506f;color:#fff;border:1px solid #4a6a90;border-radius:4px;padding:5px 10px;cursor:pointer}
+  button:hover{background:#3f6088}
+  label{font-size:13px}
+  #erreurs{color:#ff8a80;font-size:13px}
+  #etat{font-size:12px;color:#9fb3c8}
+  iframe{flex:1;border:0;background:#fff;width:100%}
+</style>
+</head>
+<body>
+<header>
+  <span class="titre">🧪 Testeur de code</span>
+  <span id="nom"></span>
+  <span id="etat"></span>
+  <span class="espace"></span>
+  <span id="erreurs"></span>
+  <label><input type="checkbox" id="auto" checked> Suivre l'éditeur</label>
+  <button id="btnActualiser">Actualiser</button>
+  <button id="btnFermer" title="Fermer le testeur de code">✕ Fermer</button>
+</header>
+<iframe id="vue" sandbox="allow-scripts allow-modals allow-forms allow-pointer-lock allow-same-origin" title="Aperçu"></iframe>
+<script>
+(function () {
+  "use strict";
+  const vue = document.getElementById("vue");
+  let version = -1, dernier = null;
+  function complet(p) {
+    const html = p.html || "", css = p.css || "", js = p.js || "";
+    const style = css.trim() ? "\n<style>\n" + css + "\n</style>\n" : "";
+    const script = js.trim() ? "\n<script>\n" + js.replace(/<\/script/gi, "<\\/script") + "\n<\/script>\n" : "";
+    const capture = "<script>window.onerror=function(m,s,l){parent.postMessage({iaErreur:m+' (ligne '+l+')'},'*')};<\/script>";
+    let out;
+    if (/<html[\s>]/i.test(html)) {
+      out = html;
+      if (/<head[\s>]/i.test(out)) out = out.replace(/<head[^>]*>/i, (m) => m + capture);
+      else out = capture + out;
+      if (style) out = /<\/head>/i.test(out) ? out.replace(/<\/head>/i, () => style + "</head>") : style + out;
+      if (script) out = /<\/body>/i.test(out) ? out.replace(/<\/body>/i, () => script + "</body>") : out + script;
+    } else {
+      out = "<!DOCTYPE html><html lang=\"fr\"><head><meta charset=\"utf-8\">" + capture + style + "</head><body>\n" + html + script + "</body></html>";
+    }
+    return out;
+  }
+  function afficher(p) {
+    dernier = p;
+    document.getElementById("erreurs").textContent = "";
+    document.getElementById("nom").textContent = p.nom ? "— " + p.nom : "";
+    vue.srcdoc = complet(p);
+    document.getElementById("etat").textContent = "mis à jour à " + new Date().toLocaleTimeString();
+  }
+  async function lire(force) {
+    try {
+      const p = await (await fetch("/api/testeur", { cache: "no-store" })).json();
+      if (p.version !== version) {
+        const premiere = version === -1;
+        version = p.version;
+        if (premiere || force || document.getElementById("auto").checked) afficher(p);
+      }
+    } catch (e) { document.getElementById("etat").textContent = "serveur local injoignable"; }
+  }
+  window.addEventListener("message", (e) => {
+    if (e.data && e.data.iaErreur) document.getElementById("erreurs").textContent = "Erreur JS : " + e.data.iaErreur;
+  });
+  document.getElementById("btnActualiser").addEventListener("click", () => lire(true));
+  document.getElementById("btnFermer").addEventListener("click", () => { window.close(); setTimeout(() => { document.getElementById("etat").textContent = "Utilise la croix de la fenêtre pour fermer."; }, 300); });
+  setInterval(() => lire(false), 800);
+  lire(true);
+})();
+</script>
+</body>
+</html>

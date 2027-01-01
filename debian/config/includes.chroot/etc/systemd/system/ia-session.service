@@ -1,0 +1,18 @@
+[Unit]
+Description=Session graphique Mini IA Code (connexion automatique)
+# Démarre nodm (écran de l'Atelier) si le gestionnaire d'affichage ne l'a pas lancé,
+# aussi bien sur la clé USB (live, avec ou sans partition persistante) que sur le système installé.
+# Pas pendant l'installation lancée depuis le menu de démarrage (ia.install), qui utilise la console.
+ConditionKernelCommandLine=!ia.install
+After=systemd-user-sessions.service live-config.service ia-code.service
+Wants=ia-code.service
+
+[Service]
+Type=simple
+EnvironmentFile=-/etc/default/nodm
+ExecStart=/usr/local/bin/ia-session
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

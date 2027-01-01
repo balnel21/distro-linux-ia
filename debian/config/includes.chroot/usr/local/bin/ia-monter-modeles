@@ -1,0 +1,15 @@
+#!/bin/sh
+# Monte le dossier des modèles stocké SANS compression sur le support de démarrage
+# (clé USB / ISO) sur /opt/modeles, pour éviter la décompression xz
+# du squashfs à chaque chargement d'un modèle.
+for d in /run/live/medium /lib/live/mount/medium /usr/lib/live/mount/medium; do
+  if ls "$d"/modeles/*.gguf >/dev/null 2>&1; then
+    mkdir -p /opt/modeles
+    if ! mountpoint -q /opt/modeles; then
+      mount --bind "$d/modeles" /opt/modeles && echo "Modèles montés depuis $d/modeles"
+    fi
+    exit 0
+  fi
+done
+echo "Dossier modeles introuvable sur le support ; utilisation de /opt/modeles local"
+exit 0

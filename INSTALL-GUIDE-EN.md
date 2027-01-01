@@ -1,36 +1,52 @@
-> **New lightweight edition (2 GB RAM)**: for **Azatoth 0.1.3 mini** (Void Linux + IceWM + llama.cpp), see the [Azatoth 0.1.3 mini Installation Guide (EN)](azatoth/INSTALL-GUIDE-AZATOTH-EN.md).
+> **Lightweight edition (2 GB RAM)**: for **Azatoth mini** (Void Linux + IceWM + llama.cpp), see the [Azatoth Installation Guide (EN)](azatoth/INSTALL-GUIDE-AZATOTH-EN.md).
 
-# Mini IA Code installation guide (v0.1.2)
+# Mini IA Code 0.1.5 installation guide
 
 Mini IA Code is a small Linux distribution (Debian 12) with a French coding AI. It works **offline**. This guide explains, step by step, how to put it on a USB stick, boot from it, and optionally install it on the hard disk.
 
+Version 0.1.5 targets PCs with **8 GB of RAM**. It includes two local AI models, served by **llama.cpp**:
+
+- **Qwen3.5 4B** for code;
+- **LFM3 1.7B** for conversation.
+
+Only one model is loaded at a time.
+
 ## What you need
 
-- A Windows PC (the Rufus steps below are for Windows).
+- A PC with **8 GB of RAM**, BIOS or UEFI. **Secure Boot can stay enabled**: Mini IA Code 0.1.5 boots through Debian's signed chain (shim signed by Microsoft, then GRUB signed by Debian).
 - A USB stick of at least **8 GB** (16 GB recommended if you want to keep your projects). **Everything on the stick will be erased.**
-- About 3 GB of free disk space for the downloads.
+- About 5 GB of free disk space to download the ISO (4.7 GB).
 
-## 1. Download the files
+## 1. Download the ISO
 
-On the v0.1.2 release page on GitHub (repository `balnel21/distro-linux-ia`, *Releases*), download:
+The full Mini IA Code 0.1.5 ISO is available **only on MEGA**, in the **Mini IA Code** folder:
 
-- `mini-ia-code-v0.1.2.iso.001`
-- `mini-ia-code-v0.1.2.iso.002`
-- `assembler-v0.1.2.bat`
+- `mini-ia-code-0.1.5.iso`
 
-Put the 3 files in the **same folder**.
+On GitHub (repository `balnel21/distro-linux-ia`, *Releases*, tag `v0.1.5`) you will only find:
 
-## 2. Assemble the ISO with the .bat file
+- `mini-ia-code-0.1.5.iso.sha256`: the SHA256 checksum of the ISO;
+- `verifier-mini-ia-code-0.1.5.bat`: a Windows script that checks the ISO;
+- `mini-ia-code-0.1.5-sources.zip`: the sources and the guides.
 
-1. Double-click `assembler-v0.1.2.bat`.
-2. It joins the two parts and creates `mini-ia-code-v0.1.2.iso`.
-3. It then shows the **SHA256** checksum of the ISO and the expected checksum. **They must be identical.** If they differ, a download is incomplete: download the parts again and retry.
+The MEGA link is given in the v0.1.5 release notes.
 
-On Linux or macOS, without the .bat:
+## 2. Check the ISO
+
+On Windows, put `mini-ia-code-0.1.5.iso` and `verifier-mini-ia-code-0.1.5.bat` in the **same folder**, then double-click the .bat file. It shows the expected checksum and the checksum of the file: **OK** if the ISO is intact.
+
+On Linux or macOS:
 
 ```
-cat mini-ia-code-v0.1.2.iso.001 mini-ia-code-v0.1.2.iso.002 > mini-ia-code-v0.1.2.iso
-sha256sum mini-ia-code-v0.1.2.iso
+sha256sum mini-ia-code-0.1.5.iso
+```
+
+Compare the result with the contents of `mini-ia-code-0.1.5.iso.sha256`.
+
+SHA256 of `mini-ia-code-0.1.5.iso` (4,744,806,400 bytes):
+
+```
+ba9c9329148f72ba7078ae1b9e341b0e362a4551f929f49ff9565b6b8e42f594
 ```
 
 ## 3. Write the ISO to the USB stick
@@ -39,33 +55,31 @@ sha256sum mini-ia-code-v0.1.2.iso
 
 1. Download Rufus from https://rufus.ie and start it.
 2. Under **Device**, select your USB stick.
-3. Click **SELECT** and choose `mini-ia-code-v0.1.2.iso`.
+3. Click **SELECT** and choose `mini-ia-code-0.1.5.iso`.
 4. Click **START**. If Rufus asks for the write mode, choose **Write in DD Image mode**.
 5. Accept that the stick will be erased and wait until it finishes.
 
-With this option the stick works, but **saved projects are lost when the PC is switched off**.
+With this option the stick works, but **saved projects are lost when the PC is turned off**.
 
 ### Option B: Rufus in ISO mode with persistence (to keep your projects)
 
 1. In Rufus, select the stick and the ISO as above.
-2. If a **"Persistent partition size"** slider is shown, set it (for example 4 GB or more).
+2. If a **"Persistent partition size"** slider is offered, set it (for example 4 GB or more).
 3. Click **START** and choose **Write in ISO Image mode** (not DD), otherwise persistence is not created.
 4. Rufus creates a partition named `persistence`. Mini IA Code boots with the `persistence` option, so saved projects are kept after a reboot.
-
-> **Warning:** USB sticks written with **v0.1.0** never used the persistence partition, even when Rufus had created it. You must **rewrite the stick with v0.1.2** for projects to be kept.
 
 ### Option C: Ventoy
 
 1. Install Ventoy on the stick (https://www.ventoy.net, `Ventoy2Disk.exe` on Windows).
-2. Copy `mini-ia-code-v0.1.2.iso` onto the stick like an ordinary file.
+2. Copy `mini-ia-code-0.1.5.iso` onto the stick, like an ordinary file.
 3. Boot from the stick and choose the ISO in the Ventoy menu.
 
-For persistence with Ventoy, see the persistence section of README-FR.md.
+For persistence with Ventoy, see the "Keeping your applications" section of README-FR.md.
 
 ### On Linux
 
 ```
-sudo dd if=mini-ia-code-v0.1.2.iso of=/dev/sdX bs=4M status=progress conv=fsync
+sudo dd if=mini-ia-code-0.1.5.iso of=/dev/sdX bs=4M status=progress conv=fsync
 ```
 
 Replace `/dev/sdX` with your stick (check the letter carefully: everything on it will be erased).
@@ -73,48 +87,58 @@ Replace `/dev/sdX` with your stick (check the letter carefully: everything on it
 ## 4. Boot the PC from the stick
 
 1. Leave the stick plugged in and restart the PC.
-2. Right at startup, press the **boot menu** key several times: usually **F12**, **F8**, **F11**, **Esc** or **Del**, depending on the brand (Dell: F12, HP: F9 or Esc, Lenovo: F12, Asus: Esc or F8, Acer: F12).
-3. Select the USB stick in the list.
-4. If the PC refuses to boot from the stick, disable **Secure Boot** in the BIOS/UEFI setup (Del or F2 at startup).
+2. Right at startup, press the **boot menu** key several times: often **F12**, **F8**, **F11**, **Esc** or **Del** depending on the brand (Dell: F12, HP: F9 or Esc, Lenovo: F12, Asus: Esc or F8, Acer: F12).
+3. Choose the USB stick in the list. On UEFI, choose the **UEFI** entry of the stick if both are offered.
+4. **Secure Boot** can stay enabled. There is no key to enroll: shim and GRUB are Debian's, already trusted by Secure Boot PCs.
 
-To go back to Windows: shut down, remove the stick, and switch the PC on again.
+To go back to Windows: turn the PC off, remove the stick, turn it on again.
 
 ## 5. First boot
 
 1. The Mini IA Code boot menu appears. Leave **"Live system (amd64)"** selected and press **Enter**.
 2. Booting can take a few minutes, especially from a slow USB stick.
-3. The **Atelier IA Code** opens full screen: the AI and the code editor on the left, the desktop (**Bureau**) on the right.
-4. Wait until the status shows that the AI is ready before asking it for an application.
+3. **Atelier IA Code** opens full screen: the AI and the code editor on the left, the **Desktop** on the right.
+4. Wait until the status says the AI is ready (**"IA prête"**) before asking it for an application.
 
 ### Saving an application
 
-- In the code window, click **"💾 Enregistrer sur le Bureau"** (Save to the desktop), or press **Ctrl+S**.
+- In the code pane, click **"💾 Enregistrer sur le Bureau"** (Save to the Desktop), or press **Ctrl+S**.
 - If the project has no name yet, you are asked for one.
-- The application then appears as an icon on the desktop. Double-click it to launch it; it opens in a window with a **"✕ Fermer"** (Close) button (or the Esc key).
+- The application then appears as an icon on the Desktop. Double-click it to launch it; it opens in a window with a **"✕ Fermer"** (Close) button (or the Esc key).
 
 Without persistence (option A), saved applications disappear at shutdown. With persistence (option B), they are still there after a reboot.
 
-## Usage (new in v0.1.2)
+## Usage
 
-**Icons always shown on the desktop**
+**AI modes**: in the AI panel, three buttons choose the model:
 
-- **Traitement de texte** (word processor): a simple editor with bold, italic, underline, headings, lists, alignment and font size.
+- **Code**: Qwen3.5 4B, to write or fix HTML, CSS and JavaScript.
+- **Discussion**: LFM3 1.7B, to ask questions and chat.
+- **Automatique** (Automatic): the default. A coding request uses the code model, a conversational question uses the conversation model. Switching models takes a few seconds.
+
+**Code tester**: the **Testeur de code** icon is always on the Desktop. It opens the preview of the code in a separate window. The **"Tester le code"** button in the AI panel opens it too.
+
+**CopyQ clipboard**: CopyQ keeps the history of what you copy. Its icon is in the notification area.
+
+**Icons always on the Desktop**
+
+- **Word processor**: a small text editor with bold, italic, underline, headings, lists, alignment and text size.
   - **Nouveau** (New): starts an empty document.
-  - **Ouvrir** (Open): lists the documents in Documents and opens one.
-  - **Enregistrer** (Save, or **Ctrl+S**): saves the document to Documents; a name is asked if it has none.
-  - **Transformer en application** (Turn into app): saves the document as an app with its own desktop icon.
+  - **Ouvrir** (Open): lists the documents in the Documents folder and opens one.
+  - **Enregistrer** (Save, or **Ctrl+S**): saves the document in Documents; a name is asked if it has none.
+  - **Transformer en application** (Turn into an application): saves the document as an application, with its own Desktop icon.
   - **✕ Fermer** (Close): closes the window.
 - **Documents**: opens a window listing the word processor documents.
-- **Applications**: holds the apps removed from the desktop.
-- **Corbeille** (Trash): deleted apps and documents are moved here. Open it to **Restaurer** (Restore) an item or **Vider la corbeille** (Empty the trash).
+- **Applications**: contains the applications removed from the Desktop.
+- **Corbeille** (Trash): a deleted application or document is moved there. Open it to **Restore** an item or **Empty the trash**.
 
-**Pin an app**: right-click an app icon, then **« Retirer du Bureau »** (Remove from desktop; it stays in the Applications folder) or **« Épingler au Bureau »** (Pin to desktop).
+**Pinning an application**: right-click an application icon, then **"Retirer du Bureau"** (Remove from Desktop; it stays in the Applications folder) or **"Épingler au Bureau"** (Pin to Desktop).
 
-**Copy / paste**: **Ctrl+C**, **Ctrl+X** and **Ctrl+V** work in the word processor, the AI chat, the code editor and app windows, and between them. Right-click in these areas to get the **Couper / Copier / Coller** (Cut / Copy / Paste) menu.
+**Copy / paste**: **Ctrl+C**, **Ctrl+X** and **Ctrl+V** work across the whole system, from one application to another: word processor, AI chat, code editor, code tester and application windows. A right-click shows the **Cut / Copy / Paste** menu.
 
-**Closing windows**: every window (word processor, folders, apps) has a **« ✕ Fermer »** button. The AI panel can never be closed: it can only be collapsed with **« ◀ Réduire »** and reopened with **« ✦ IA »**.
+**Closing windows**: every window (word processor, folders, applications, tester) has a **"✕ Fermer"** button. The AI panel can never be closed: it can only be collapsed with **"◀ Réduire"** and reopened with **"✦ IA"**.
 
-**Keyboard**: at the top of the AI panel, the **⌨** selector chooses **AZERTY (fr)**, **QWERTY (us)** or **Español (es)**. **Alt+Shift** also switches between layouts. The choice is kept after a reboot (with persistence).
+**Keyboard**: at the top of the AI panel, the **⌨** selector lets you choose **AZERTY (fr)**, **QWERTY (us)** or **Español (es)**. **Alt+Shift** also switches layouts. The choice is kept after a reboot (with persistence).
 
 Everything is stored in the projects folder, so it is kept with persistence.
 
@@ -133,6 +157,8 @@ You can also start the installer from the desktop with **Ctrl+Alt+I**.
 
 Once installed, the account is: user `ia`, password `live`.
 
+On UEFI, a full install writes the signed bootloader and a fallback copy in `EFI/BOOT`, together with its `grub.cfg`, so the disk boots even if the firmware has no saved boot entry. Installing alongside Windows does not touch `EFI/BOOT`, which Windows may use: it only adds the **MiniIACode** boot entry.
+
 ### Precautions when installing alongside Windows
 
 - **Make a backup** of your important files before any installation.
@@ -144,5 +170,6 @@ Once installed, the account is: user `ia`, password `live`.
 
 ## Known limitations
 
-- Installation was tested only in a virtual machine (QEMU), in **BIOS** mode. Installation in **UEFI has not been tested**, nor on a real Windows PC.
+- Boot and installation were tested in a virtual machine (QEMU): live BIOS, live UEFI with Secure Boot enabled, and a full install to a blank disk in UEFI with Secure Boot enabled, then booting the installed disk without the stick. Installation alongside Windows and installation on a real PC have not been tested.
+- The code tester may show a JavaScript error from its default sample when the HTML is replaced: this is cosmetic only.
 - If in doubt, use the USB stick: it never modifies the hard disk.

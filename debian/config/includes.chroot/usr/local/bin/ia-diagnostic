@@ -1,0 +1,49 @@
+#!/bin/sh
+# Utilisé uniquement pour les tests automatisés (activé si le fichier /etc/ia-code/diagnostic existe).
+[ -f /etc/ia-code/diagnostic ] || exit 0
+mkdir -p /mnt/diag; mount -L DIAG /mnt/diag 2>/dev/null; exec > /mnt/diag/diag.txt 2>&1; sync
+sleep 75
+echo "=====DIAG-DEBUT====="
+echo "--- services"; systemctl is-active ollama ia-code nodm
+echo "--- processus"; ps -eo user,rss,args | grep -E 'ollama|serveur.py|firefox|openbox|Xorg|nodm' | grep -v grep
+echo "--- home"; ls -la /home/ia /home/ia/Projets /home/ia/.config/openbox 2>&1
+echo "--- nodm"; grep -E '^NODM_(ENABLED|USER)' /etc/default/nodm
+echo "--- journal nodm"; journalctl -u nodm --no-pager -n 15
+echo "--- journal ia-code"; journalctl -u ia-code --no-pager -n 10
+echo "--- journal live-config"; journalctl -b --no-pager | grep -iE "live-config|user-setup|adduser" | tail -20
+echo "--- journal ollama"; journalctl -u ollama --no-pager -n 30
+echo "--- utilisateurs"; cut -d: -f1,3,6 /etc/passwd | awk -F: "$2>=997"
+echo "--- modeles"; OLLAMA_HOST=127.0.0.1:11434 /opt/ollama/bin/ollama list
+echo "--- etat"; curl -s localhost:8765/api/etat; echo
+echo "--- page"; curl -s -o /dev/null -w '%{http_code}\n' localhost:8765/
+echo "--- chat"
+curl -sS -w 'CURL_HTTP=%{http_code} temps=%{time_total}\n' localhost:8765/api/chat -d '{"messages":[{"role":"user","content":"Écris une page HTML avec un titre « Bonjour » en bleu. Sois bref."}]}' > /tmp/chat.ndjson
+echo "taille brute: $(wc -c < /tmp/chat.ndjson)"; head -c 600 /tmp/chat.ndjson; echo
+python3 - <<'PY'
+import json
+t = ""
+for l in open("/tmp/chat.ndjson"):
+    try:
+        o = json.loads(l)
+    except Exception:
+        continue
+    t += o.get("message", {}).get("content", "")
+    if o.get("done"):
+        print("STATS eval_count=%s eval_s=%.1f" % (o.get("eval_count"), o.get("eval_duration", 0) / 1e9))
+print(t[:1500])
+PY
+echo "--- journal ollama apres chat"; journalctl -u ollama --no-pager -n 60 | grep -v "api/tags"
+echo "--- processus apres chat"; ps -eo user,rss,etime,args | grep -E "ollama|llama" | grep -v grep
+echo "--- cpu"; grep -m1 "model name" /proc/cpuinfo; grep -m1 flags /proc/cpuinfo
+echo "--- dmesg"; dmesg | grep -iE "trap|illegal|segfault|oom|killed" | tail -10
+echo "--- llama-server"; ls -la /opt/ollama/models/blobs | head; ls -la /opt/ollama /opt/ollama/models
+echo "--- projets"
+curl -s -X POST localhost:8765/api/projets/TestQemu -d '{"html":"<h1>Test</h1>","css":"","js":""}'; echo
+curl -s localhost:8765/api/projets; echo
+ls -la /home/ia/Projets
+echo "--- memoire"; free -m
+echo "--- montages"; mount | grep -E 'live|persist' 
+df -h /home/ia
+echo "--- erreurs"; journalctl -p err --no-pager -n 20
+echo "=====DIAG-FIN====="
+sync

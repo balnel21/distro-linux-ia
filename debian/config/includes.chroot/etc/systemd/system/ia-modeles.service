@@ -1,0 +1,14 @@
+[Unit]
+Description=Modèles d'IA stockés sans compression sur le support de démarrage
+DefaultDependencies=no
+After=live-boot.service
+Before=ia-code.service
+ConditionPathExists=/usr/local/bin/ia-monter-modeles
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/ia-monter-modeles
+
+[Install]
+WantedBy=multi-user.target
