@@ -35,7 +35,7 @@ Mémoire mesurée dans une machine virtuelle de 8 Go :
 
 ## 1. Télécharger l'ISO
 
-L'ISO complète de Mini IA Code 0.1.6 est disponible **uniquement sur MEGA**, dans le dossier **Mini IA Code** :
+L'ISO complète de Mini IA Code 0.1.6 est disponible **uniquement sur MEGA**, dans le dossier **Linux Azatoth** :
 
 - `mini-ia-code-0.1.6.iso`
 
