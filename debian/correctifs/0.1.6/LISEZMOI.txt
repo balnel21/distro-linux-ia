@@ -1,0 +1,41 @@
+Mini IA Code 0.1.6 — Correctif 01 : Bluetooth
+=============================================
+
+Ce que corrige ce correctif
+---------------------------
+Ajoute 124 micrologiciels (firmwares) Bluetooth manquants et met à jour 26 autres
+pour les cartes combo Wi-Fi/Bluetooth récentes sur PC Ryzen :
+- Intel (AX200 / AX210 / AX211 / BE200 — intel/ibt-*)
+- MediaTek (MT7921 / MT7922 / MT7925 / MT7961 — mediatek/BT_RAM_CODE_*)
+- Qualcomm / Atheros (QCA2066 / QCA6698 / WCN6855 / WCN7850 — qca/*)
+- Realtek (RTL8852BE / CE / BT, RTL8821CS, RTL8723BS/CS — rtl_bt/*)
+
+Source : paquets Debian officiels non-free-firmware (version 20250410-2).
+
+Installation
+------------
+1. Copie l'archive mini-ia-code-0.1.6-correctif-01-bluetooth.tar.gz sur le PC.
+2. Ouvre un terminal dans le dossier qui contient l'archive, puis lance :
+
+   tar -xzf mini-ia-code-0.1.6-correctif-01-bluetooth.tar.gz
+   cd mini-ia-code-0.1.6-correctif-01-bluetooth
+   sudo sh apply.sh
+
+Le script est idempotent (tu peux le relancer sans risque) et tente de recharger
+le pilote btusb aussitôt. Si le pilote est occupé, un simple redémarrage suffit.
+
+Comportement selon le mode d'utilisation
+----------------------------------------
+- Système installé sur disque : modification définitive.
+- Clé USB live AVEC persistance : modification conservée au redémarrage.
+- Clé USB live SANS persistance : le système repart à zéro à chaque démarrage,
+  il faut donc relancer « sudo sh apply.sh » à chaque session (ce correctif est
+  déjà intégré aux sources pour la prochaine ISO majeure).
+
+Note sur les messages au démarrage
+----------------------------------
+- L'erreur « hub 6-0: config failed, hub doesn't have any ports » sur processeur
+  AMD Ryzen est bénigne et reste masquée.
+- Si un message Bluetooth non bloquant subsiste malgré ce correctif, vérifie le
+  journal complet avec « dmesg | grep -iE 'bluetooth|btusb|firmware' » pour
+  identifier le nom exact du micrologiciel demandé.

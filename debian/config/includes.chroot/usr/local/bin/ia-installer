@@ -220,9 +220,11 @@ configure_target() {
 
   say "Installation du chargeur de démarrage GRUB ($FIRMWARE)"
   # /etc/default/grub peut être absent (paquet grub2-common seul) : on le crée.
-  [ -f "$T/etc/default/grub" ] || printf 'GRUB_DEFAULT=0\nGRUB_TIMEOUT=5\nGRUB_DISTRIBUTOR="Mini IA Code"\nGRUB_CMDLINE_LINUX_DEFAULT=""\nGRUB_CMDLINE_LINUX=""\n' > "$T/etc/default/grub"
+  [ -f "$T/etc/default/grub" ] || printf 'GRUB_DEFAULT=0\nGRUB_TIMEOUT=5\nGRUB_DISTRIBUTOR="Mini IA Code"\nGRUB_CMDLINE_LINUX_DEFAULT="quiet loglevel=2 udev.log_level=3"\nGRUB_CMDLINE_LINUX=""\n' > "$T/etc/default/grub"
   sed -i 's/^GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR="Mini IA Code"/' "$T/etc/default/grub"
   grep -q '^GRUB_DISTRIBUTOR=' "$T/etc/default/grub" || echo 'GRUB_DISTRIBUTOR="Mini IA Code"' >> "$T/etc/default/grub"
+  sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT=.*/GRUB_CMDLINE_LINUX_DEFAULT="quiet loglevel=2 udev.log_level=3"/' "$T/etc/default/grub"
+  grep -q '^GRUB_CMDLINE_LINUX_DEFAULT=' "$T/etc/default/grub" || echo 'GRUB_CMDLINE_LINUX_DEFAULT="quiet loglevel=2 udev.log_level=3"' >> "$T/etc/default/grub"
   if [ "$MODE" = alongside ]; then
     sed -i 's/^GRUB_DISABLE_OS_PROBER=.*/GRUB_DISABLE_OS_PROBER=false/' "$T/etc/default/grub"
     grep -q '^GRUB_DISABLE_OS_PROBER=false' "$T/etc/default/grub" || echo 'GRUB_DISABLE_OS_PROBER=false' >> "$T/etc/default/grub"
@@ -256,7 +258,7 @@ WIN
     chmod 755 "$T/etc/grub.d/31_windows_mini_ia"
   fi
   if [ "$FIRMWARE" = uefi ]; then
-    # 0.1.5 : GRUB signé par Debian + shim signé par Microsoft, pour démarrer avec Secure Boot activé
+    # 0.1.6 : GRUB signé par Debian + shim signé par Microsoft, pour démarrer avec Secure Boot activé
     if [ "$MODE" = full ]; then
       chroot "$T" grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=MiniIACode --uefi-secure-boot --recheck || die "grub-install UEFI a échoué"
       # Copie de secours pour les micrologiciels qui démarrent EFI/BOOT/BOOTX64.EFI
@@ -280,7 +282,7 @@ WIN
   fi
   chroot "$T" update-grub || die "update-grub a échoué"
   if [ "$FIRMWARE" = uefi ]; then
-    # 0.1.5 : créer l'entrée de démarrage « MiniIACode » si les variables UEFI sont accessibles.
+    # 0.1.6 : créer l'entrée de démarrage « MiniIACode » si les variables UEFI sont accessibles.
     # (/sys est monté sans ses sous-montages : efivarfs peut manquer dans le chroot)
     EFIVARS_MONTE=0
     if [ -d /sys/firmware/efi ] && [ -z "$(ls -A "$T/sys/firmware/efi/efivars" 2>/dev/null)" ]; then

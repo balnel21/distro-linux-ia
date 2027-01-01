@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Atelier IA Code</title>
-<meta name="version" content="Mini IA Code 0.1.5">
+<meta name="version" content="Mini IA Code 0.1.6">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -13,13 +13,13 @@
 <!-- ===== Moitié gauche : l'IA ===== -->
 <section id="panneauIA" class="moitie ia">
 <header>
-  <div class="marque">Atelier IA Code <span class="discret">0.1.5</span></div>
+  <div class="marque">Atelier IA Code <span class="discret">0.1.6</span></div>
   <div class="projet-zone">
     <input id="nomProjet" type="text" placeholder="Nom de l'application" maxlength="80" spellcheck="false">
     <button id="btnNouveau" title="Nouvelle application vide">Nouveau</button>
     <button id="btnSauver" class="principal" title="Enregistrer l'application et l'ajouter au Bureau (Ctrl+S)">Enregistrer</button>
     <button id="btnOuvrir">Ouvrir…</button>
-    <button id="btnExporter" title="Télécharger l'application en un seul fichier HTML">Exporter</button>
+    <button id="btnExporter" title="Exporter l'application en un fichier HTML UTF-8 autonome">Exporter</button>
   </div>
   <div id="etat" class="etat">Vérification…</div>
   <button id="btnReplier" title="Réduire le panneau IA pour laisser tout l'écran au Bureau">◀ Réduire</button>
@@ -27,22 +27,29 @@
 
 <main>
   <section class="panneau chat">
-    <div class="titre-panneau">Assistant <span class="discret">HTML · CSS · JS</span></div>
+    <div class="titre-panneau">Assistant <span class="discret">Discussion · HTML · CSS · JS</span></div>
     <div id="messages" class="messages">
-      <div class="msg assistant"><div class="bulle">Bonjour ! Décris l'application ou la page que tu veux créer, par exemple : « Fais un jeu de morpion à deux joueurs ». Je réponds en français et je te propose le code, que tu peux insérer dans l'éditeur d'un clic. Quand tu enregistres une application, elle apparaît sur le Bureau, à droite.</div></div>
+      <div class="msg assistant"><div class="bulle">Bonjour ! Je démarre en mode Discussion pour discuter naturellement. Si tu veux créer ou modifier une application web, demande-le moi (en mode Automatique) ou clique sur le mode Code. Quand tu enregistres une application, elle apparaît sur le Bureau à droite.</div></div>
     </div>
     <div class="saisie">
       <div class="modes" id="modesIA" title="Modèle utilisé par l'IA">
         <span class="discret">Mode :</span>
-        <button type="button" data-mode="code" title="Qwen3.5 4B : crée et corrige des applications">Code</button>
-        <button type="button" data-mode="discussion" title="LFM3 1.7B : discussion">Discussion</button>
-        <button type="button" data-mode="auto" title="Choisit tout seul le modèle Code ou Discussion">Automatique</button>
+        <button type="button" data-mode="discussion" title="LFM3 1.7B : discussion sans code">Discussion</button>
+        <button type="button" data-mode="code" title="Qwen3.5 4B : crée et corrige des applications (contexte 16k)">Code</button>
+        <button type="button" data-mode="auto" title="Choisit tout seul le modèle Discussion ou Code">Automatique</button>
         <span id="etatMode" class="etat-mode"></span>
       </div>
-      <label class="case"><input type="checkbox" id="joindreCode" checked> Joindre mon code actuel</label>
-      <textarea id="question" rows="3" placeholder="Ta demande… (Entrée pour envoyer, Maj+Entrée pour un retour à la ligne)"></textarea>
+      <div class="ligne-options">
+        <label class="case"><input type="checkbox" id="joindreCode" checked> Joindre le code (mode Code)</label>
+        <label class="cible-bureau" title="Modifier un fichier du Bureau via un fichier temporaire à valider">
+          <span>Modifier :</span>
+          <select id="cibleBureau"><option value="">(Éditeur)</option></select>
+        </label>
+        <button type="button" id="btnVoirTemp" class="btn-temp" hidden title="Voir les modifications temporaires en attente">📝 Valider modif.</button>
+      </div>
+      <textarea id="question" rows="2" placeholder="Ta demande… (Entrée pour envoyer, Maj+Entrée pour un retour à la ligne)"></textarea>
       <div class="ligne-boutons">
-        <button id="btnEffacerChat">Effacer la discussion</button>
+        <button id="btnEffacerChat">Effacer</button>
         <button id="btnStop" hidden>Arrêter</button>
         <button id="btnEnvoyer" class="principal">Envoyer</button>
       </div>
@@ -56,11 +63,12 @@
       <button class="onglet" data-onglet="css">CSS</button>
       <button class="onglet" data-onglet="js">JS</button>
       <span class="espace"></span>
+      <button id="btnAgrandirEditeur" title="Agrandir ou réduire la fenêtre de code">⤢ Agrandir</button>
       <button id="btnApercu" title="Ouvrir le testeur de code (application de bureau)">🧪 Tester le code</button>
     </div>
     <div class="barre-enregistrer">
       <button id="btnSauverCode" class="principal btn-sauver-code" title="Enregistrer l'application et l'ajouter au Bureau (Ctrl+S)">💾 Enregistrer sur le Bureau</button>
-      <button id="btnExporterCode" title="Télécharger l'application en un seul fichier HTML">⬇ Exporter</button>
+      <button id="btnExporterCode" title="Exporter l'application en un fichier HTML UTF-8 autonome">⬇ Exporter</button>
       <span class="discret">Ctrl+S</span>
     </div>
     <div class="zone-code">
@@ -69,8 +77,6 @@
       <textarea id="code-js" class="code" spellcheck="false" data-lang="js" hidden></textarea>
     </div>
   </section>
-
-
   </div>
 </main>
 </section>
@@ -82,7 +88,8 @@
     <span class="titre-bureau">Bureau</span>
     <span id="nbApplis" class="discret"></span>
     <span class="espace"></span>
-    <span class="discret">Double-clic sur une icône pour lancer l'application · clic droit pour les options</span>
+    <span id="horlogeBureau" class="horloge-bureau" title="Heure locale"></span>
+    <button id="btnAlimentation" class="btn-alim" title="Éteindre, mettre en veille ou redémarrer">⏻ Éteindre</button>
   </div>
   <div id="icones" class="icones"></div>
   <div id="fenetres"></div>
@@ -106,6 +113,37 @@
   <ul id="listeProjets"></ul>
   <div class="ligne-boutons"><button id="btnFermerDlg">Fermer</button></div>
 </dialog>
+
+<dialog id="dlgAlimentation" class="dlg-alim">
+  <h2>⏻ Alimentation</h2>
+  <p id="alimMsg" class="discret">Choisis une action. Le fichier d'origine de tes projets enregistrés reste en sécurité.</p>
+  <div id="alimChoix" class="alim-boutons">
+    <button type="button" data-alim="suspend" class="btn-veille">🌙 Mettre en veille</button>
+    <button type="button" data-alim="reboot" class="btn-reboot">↻ Redémarrer</button>
+    <button type="button" data-alim="poweroff" class="btn-poweroff">⏻ Éteindre</button>
+  </div>
+  <div id="alimConfirm" class="alim-confirm" hidden>
+    <p id="alimConfirmTxt"></p>
+    <div class="ligne-boutons">
+      <button type="button" id="btnAlimRetour">Retour</button>
+      <button type="button" id="btnAlimOui" class="btn-poweroff">Confirmer</button>
+    </div>
+  </div>
+  <div class="ligne-boutons" style="margin-top:12px"><button type="button" id="btnAlimFermer">Annuler</button></div>
+</dialog>
+
+<dialog id="dlgTemp" class="dlg-temp">
+  <h2 id="tempTitre">Modification temporaire</h2>
+  <p id="tempResume" class="discret"></p>
+  <pre id="tempDiff" class="diff-vue"></pre>
+  <div class="ligne-boutons">
+    <button type="button" id="btnTempTester">🧪 Tester</button>
+    <button type="button" id="btnTempRefuser" class="danger">✕ Refuser</button>
+    <button type="button" id="btnTempValider" class="btn-sauver-code">✓ Valider la modification</button>
+    <button type="button" id="btnTempFermer">Plus tard</button>
+  </div>
+</dialog>
+
 <div id="toast" hidden></div>
 <script src="app.js"></script>
 <script src="modes.js"></script>

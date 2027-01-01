@@ -1,0 +1,13 @@
+#!/bin/sh
+# Mini IA Code 0.1.6 : veille, redémarrage et extinction sécurisés
+set -e
+case "$1" in
+  poweroff|reboot|suspend)
+    sync
+    exec /bin/systemctl "$1"
+    ;;
+  *)
+    echo "Usage: ia-alimentation {poweroff|reboot|suspend}" >&2
+    exit 1
+    ;;
+esac

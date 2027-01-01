@@ -26,14 +26,14 @@
   <span id="erreurs"></span>
   <label><input type="checkbox" id="auto" checked> Suivre l'éditeur</label>
   <button id="btnActualiser">Actualiser</button>
-  <button id="btnFermer" title="Fermer le testeur de code">✕ Fermer</button>
+  <button id="btnFermer" title="Masquer le testeur (réouverture instantanée)">✕ Fermer</button>
 </header>
 <iframe id="vue" sandbox="allow-scripts allow-modals allow-forms allow-pointer-lock allow-same-origin" title="Aperçu"></iframe>
 <script>
 (function () {
   "use strict";
   const vue = document.getElementById("vue");
-  let version = -1, dernier = null;
+  let version = -1;
   function complet(p) {
     const html = p.html || "", css = p.css || "", js = p.js || "";
     const style = css.trim() ? "\n<style>\n" + css + "\n</style>\n" : "";
@@ -52,16 +52,20 @@
     return out;
   }
   function afficher(p) {
-    dernier = p;
     document.getElementById("erreurs").textContent = "";
     document.getElementById("nom").textContent = p.nom ? "— " + p.nom : "";
+    if (!p.html && !p.css && !p.js) {
+      vue.srcdoc = "<!DOCTYPE html><html lang=\"fr\"><head><meta charset=\"utf-8\"></head><body style=\"font-family:sans-serif;padding:24px;color:#555\">En attente du code de l'éditeur…</body></html>";
+      document.getElementById("etat").textContent = "prêt";
+      return;
+    }
     vue.srcdoc = complet(p);
-    document.getElementById("etat").textContent = "mis à jour à " + new Date().toLocaleTimeString();
+    document.getElementById("etat").textContent = "mis à jour à " + new Date().toLocaleTimeString("fr-FR");
   }
   async function lire(force) {
     try {
       const p = await (await fetch("/api/testeur", { cache: "no-store" })).json();
-      if (p.version !== version) {
+      if (p.version !== version || force) {
         const premiere = version === -1;
         version = p.version;
         if (premiere || force || document.getElementById("auto").checked) afficher(p);
@@ -72,7 +76,14 @@
     if (e.data && e.data.iaErreur) document.getElementById("erreurs").textContent = "Erreur JS : " + e.data.iaErreur;
   });
   document.getElementById("btnActualiser").addEventListener("click", () => lire(true));
-  document.getElementById("btnFermer").addEventListener("click", () => { window.close(); setTimeout(() => { document.getElementById("etat").textContent = "Utilise la croix de la fenêtre pour fermer."; }, 300); });
+  document.getElementById("btnFermer").addEventListener("click", async () => {
+    // 0.1.6 : masque la fenêtre pour une réouverture instantanée sur clé USB 2.0
+    try {
+      const r = await (await fetch("/api/testeur/cacher", { method: "POST" })).json();
+      if (r && r.cache) return;
+    } catch (e) {}
+    window.close();
+  });
   setInterval(() => lire(false), 800);
   lire(true);
 })();

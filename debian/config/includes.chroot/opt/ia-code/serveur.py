@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
-"""Serveur local de l'Atelier IA Code.
+"""Serveur local de l'Atelier IA Code — Mini IA Code 0.1.6.
 - Sert l'interface (fichiers statiques du même dossier)
-- Mini IA Code 0.1.5 : pilote llama-server (llama.cpp), un seul modèle chargé à la fois
-  (Code = Qwen3.5 4B, Discussion = LFM3 1.7B), modes Code / Discussion / Automatique
-- Presse-papiers système (xclip) pour le copier-coller entre toutes les applications
-- Testeur de code : application de bureau séparée (fenêtre Firefox dédiée)
-- Enregistre / charge / exporte les projets dans le dossier projets
+- Pilote llama-server (llama.cpp), un seul modèle chargé à la fois
+  (Discussion par défaut = LFM3 1.7B, Code = Qwen3.5 4B avec contexte 16384 + suite auto)
+- Horloge locale injectée dans le prompt système à chaque requête
+- Presse-papiers système (xclip) partagé avec CopyQ
+- Testeur de code pré-chargé (affichage/masquage instantané via xdotool)
+- Export HTML UTF-8 fiable dans ~/Projets/Exports et ~/Téléchargements
+- Modification temporaire des fichiers du Bureau avec diff et validation/refus
+- Alimentation : veille, redémarrage, extinction
 Aucune dépendance externe (bibliothèque standard Python 3)."""
-import json, os, re, sys, shutil, time, subprocess, threading, urllib.request, urllib.error
+import difflib, json, os, re, sys, shutil, time, datetime, subprocess, threading, urllib.request, urllib.error
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
-from urllib.parse import urlparse, parse_qs, unquote
+from urllib.parse import urlparse, unquote, quote
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 UI_DIR = os.path.join(BASE, "web")
@@ -24,9 +27,20 @@ FICHIERS_MODELES = {
     "discussion": os.environ.get("IA_MODELE_DISCUSSION", "LFM3-1.7B-Q4_K_M.gguf"),
 }
 NOMS_MODELES = {"code": "Qwen3.5 4B (code)", "discussion": "LFM3 1.7B (discussion)"}
+CTX_MODELES = {"code": 16384, "discussion": 4096}
+VERSION = "Mini IA Code 0.1.6"
+
+JOURS_FR = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
+MOIS_FR = ("", "janvier", "février", "mars", "avril", "mai", "juin",
+           "juillet", "août", "septembre", "octobre", "novembre", "décembre")
+
+def date_heure_fr():
+    now = datetime.datetime.now()
+    jour = JOURS_FR[now.weekday()]
+    mois = MOIS_FR[now.month]
+    return "%s %d %s %d, %02dh%02d" % (jour, now.day, mois, now.year, now.hour, now.minute)
 
 def _inscriptible(d):
-    """Vrai si on peut créer le dossier et y écrire un fichier."""
     try:
         os.makedirs(d, exist_ok=True)
         t = os.path.join(d, ".essai-ecriture")
@@ -40,8 +54,6 @@ def _inscriptible(d):
 DOSSIER_DEMANDE = PROJECTS
 PERSISTANT = True
 def _choisir_dossier():
-    """Si le dossier des projets n'est pas accessible en écriture (droits, support en lecture seule),
-    on se rabat sur un autre dossier accessible plutôt que d'empêcher l'enregistrement."""
     global PROJECTS, PERSISTANT
     if _inscriptible(PROJECTS):
         return
@@ -55,11 +67,6 @@ def _choisir_dossier():
             return
 _choisir_dossier()
 
-
-# ---------------------------------------------------------------------------
-# v0.1.2 : documents du traitement de texte, corbeille, épinglage, clavier
-# Tout est rangé dans le dossier des projets, donc conservé par la persistance.
-# ---------------------------------------------------------------------------
 DISPOSITIONS = ("fr", "us", "es")
 
 def _dossier(nom):
@@ -104,6 +111,16 @@ def liste_documents():
     out.sort(key=lambda x: x["nom"].lower())
     return out
 
+def liste_exports():
+    d = _dossier("Exports")
+    out = []
+    for f in os.listdir(d):
+        if f.endswith(".html") and not f.startswith("."):
+            p = os.path.join(d, f)
+            out.append({"nom": f, "chemin": p, "taille": os.path.getsize(p), "modifie": int(os.path.getmtime(p))})
+    out.sort(key=lambda x: -x["modifie"])
+    return out
+
 def liste_corbeille():
     d = _dossier("Corbeille")
     out = []
@@ -117,7 +134,6 @@ def liste_corbeille():
     return out
 
 def mettre_corbeille(typ, nom):
-    """Déplace une application ou un document dans la corbeille."""
     d = _dossier("Corbeille")
     ident = "%d-%s-%s" % (int(time.time() * 1000), typ, re.sub(r"[^\w-]", "_", nom))
     dest = os.path.join(d, ident)
@@ -175,7 +191,6 @@ def _xenv():
     return env
 
 def appliquer_clavier(dispo):
-    """Place la disposition choisie en premier, garde les trois pour Alt+Maj."""
     ordre = [dispo] + [x for x in DISPOSITIONS if x != dispo]
     try:
         r = subprocess.run(["setxkbmap", "-layout", ",".join(ordre), "-option",
@@ -200,23 +215,24 @@ def _appliquer_au_demarrage():
     dispo = reglages().get("clavier", "fr")
     if dispo not in DISPOSITIONS:
         dispo = "fr"
-    for i in range(60):
+    for _ in range(60):
         ok, _ = appliquer_clavier(dispo)
         if ok:
             return
         time.sleep(3)
-threading.Thread(target=_appliquer_au_demarrage, daemon=True).start()
+if not os.environ.get("IA_NO_AUTOSTART"):
+    threading.Thread(target=_appliquer_au_demarrage, daemon=True).start()
 
 
 # ---------------------------------------------------------------------------
-# Mini IA Code 0.1.5 : moteur llama.cpp, un seul modèle chargé à la fois
+# Mini IA Code 0.1.6 : moteur llama.cpp, discussion chargée par défaut
 # ---------------------------------------------------------------------------
 MOTEUR = {
     "proc": None, "charge": None, "etat": "arret", "erreur": "",
-    "mode": "auto", "dernier": "code", "bascule_s": None, "journal": [],
+    "mode": "auto", "dernier": "discussion", "bascule_s": None, "journal": [],
 }
 VERROU_MOTEUR = threading.RLock()
-VERROU_REQUETE = threading.Lock()   # une génération à la fois
+VERROU_REQUETE = threading.Lock()
 
 def _log_moteur(msg):
     ligne = time.strftime("%H:%M:%S ") + msg
@@ -245,7 +261,6 @@ def arreter_moteur():
     MOTEUR["charge"] = None
 
 def charger_modele(quel):
-    """Charge le modèle demandé (code ou discussion) ; décharge l'autre s'il est chargé."""
     with VERROU_MOTEUR:
         if MOTEUR["charge"] == quel and MOTEUR["proc"] and MOTEUR["proc"].poll() is None and _sante():
             return True
@@ -260,7 +275,8 @@ def charger_modele(quel):
             _log_moteur(MOTEUR["erreur"])
             return False
         threads = str(max(1, os.cpu_count() or 2))
-        cmd = [LLAMA_BIN, "-m", f, "-c", "4096", "--no-repack", "--reasoning", "off",
+        ctx = str(CTX_MODELES.get(quel, 4096))
+        cmd = [LLAMA_BIN, "-m", f, "-c", ctx, "--no-repack", "--reasoning", "off",
                "--host", "127.0.0.1", "--port", str(LLAMA_PORT), "-np", "1", "-t", threads]
         logf = open("/tmp/llama-server.log", "ab")
         try:
@@ -281,7 +297,7 @@ def charger_modele(quel):
                 MOTEUR["etat"] = "pret"
                 MOTEUR["erreur"] = ""
                 MOTEUR["bascule_s"] = round(time.time() - t0, 1)
-                _log_moteur("modèle %s chargé en %.1f s" % (quel, time.time() - t0))
+                _log_moteur("modèle %s (-c %s) chargé en %.1f s" % (quel, ctx, time.time() - t0))
                 return True
             time.sleep(0.3)
         MOTEUR["etat"] = "erreur"; MOTEUR["erreur"] = "délai de chargement dépassé"
@@ -289,47 +305,51 @@ def charger_modele(quel):
 
 MOTS_CODE = re.compile(
     r"(```|</?\w+>|\bhtml\b|\bcss\b|\bjavascript\b|\bjs\b|\bcode\b|\bcoder\b|\bcodage\b|appli|application|"
-    r"\bpage\b|\bsite\b|\bjeu\b|\bgame\b|snake|morpion|canvas|\bbouton\b|formulaire|\bscript\b|fonction|"
-    r"\bbugs?\b|corrig|\bprogramme|animation|\bmenu\b|calculatrice|chronom|compteur|quiz|tableau de bord|"
+    r"\bpage web\b|\bsite web\b|\bjeu\b|\bgame\b|snake|morpion|canvas|\bbouton\b|formulaire|\bscript\b|fonction|"
+    r"\bbugs?\b|corrig|\bprogramme|animation|\bcalculatrice\b|chronom|compteur|quiz|tableau de bord|"
     r"\bto-?do\b|liste de tâches|localstorage|\bdiv\b|balise|landing|portfolio|interface)", re.I)
 MOTS_DISCUSSION = re.compile(
     r"^(bonjour|salut|coucou|hello|merci|bonsoir|ça va|ca va|comment vas|qui es[- ]tu|tu es qui|"
+    r"quelle heure|il est quelle heure|quel jour|quelle date|on est quel|"
     r"raconte|blague|explique[- ]moi|c'est quoi|qu'est[- ]ce|pourquoi|comment (faire|puis|peux|aller)|"
     r"donne[- ]moi (un|des) conseil|aide[- ]moi à comprendre|traduis|résume)", re.I)
 
-def detecter(texte, joint_code=False):
+def detecter(texte, cible_bureau=False):
     """Automatique : renvoie 'code' ou 'discussion'."""
+    if cible_bureau:
+        return "code"
     t = (texte or "").strip()
-    if MOTS_DISCUSSION.search(t) and not re.search(r"```|<html|\bcode\b", t, re.I):
+    if MOTS_DISCUSSION.search(t) and not re.search(r"```|<html|\bcode\b|\bcoder\b", t, re.I):
         return "discussion"
     if MOTS_CODE.search(t):
         return "code"
-    if joint_code:
-        return "code"
-    if len(t) < 25 and "?" in t:
+    if len(t) < 30 and "?" in t:
         return "discussion"
-    return "discussion" if len(t.split()) <= 6 else MOTEUR["dernier"]
+    return "discussion" if len(t.split()) <= 8 else MOTEUR["dernier"]
 
 def etat_moteur():
     return {
         "mode": MOTEUR["mode"], "charge": MOTEUR["charge"], "etat": MOTEUR["etat"], "erreur": MOTEUR["erreur"],
         "nom_modele": NOMS_MODELES.get(MOTEUR["charge"] or "", ""),
+        "ctx": CTX_MODELES.get(MOTEUR["charge"] or "", 4096),
         "bascule_s": MOTEUR["bascule_s"],
         "modeles_presents": {k: os.path.exists(chemin_modele(k)) for k in FICHIERS_MODELES},
         "journal": MOTEUR["journal"][-8:],
     }
 
 def _demarrage_moteur():
-    # après un redémarrage du service, un ancien llama-server pourrait occuper le port
     subprocess.run(["pkill", "-f", LLAMA_BIN], capture_output=True)
     r = reglages()
     if r.get("mode_ia") in ("code", "discussion", "auto"):
         MOTEUR["mode"] = r["mode_ia"]
-    charger_modele("discussion" if MOTEUR["mode"] == "discussion" else "code")
-threading.Thread(target=_demarrage_moteur, daemon=True).start()
+    # 0.1.6 : le modèle conversationnel (LFM3 1.7B) est chargé par défaut au démarrage
+    charger_modele("code" if MOTEUR["mode"] == "code" else "discussion")
+if not os.environ.get("IA_NO_AUTOSTART"):
+    threading.Thread(target=_demarrage_moteur, daemon=True).start()
+
 
 # ---------------------------------------------------------------------------
-# Presse-papiers système (X11) via xclip : partagé avec toutes les applications et CopyQ
+# Presse-papiers système (X11) via xclip
 # ---------------------------------------------------------------------------
 def presse_lire():
     try:
@@ -347,27 +367,147 @@ def presse_ecrire(txt):
     except Exception:
         return False
 
+
 # ---------------------------------------------------------------------------
-# Testeur de code : application de bureau séparée
+# Testeur de code : pré-chargé au démarrage, affichage/masquage instantané
 # ---------------------------------------------------------------------------
 TESTEUR = {"html": "", "css": "", "js": "", "nom": "", "version": 0}
 
+def _trouver_fenetres_testeur(env):
+    for args in (["xdotool", "search", "--name", "^Testeur de code"],
+                 ["xdotool", "search", "--onlyvisible", "--class", "TesteurCode"]):
+        try:
+            out = subprocess.run(args, env=env, capture_output=True, text=True, timeout=4)
+            ids = [x.strip() for x in out.stdout.split() if x.strip()]
+            if ids:
+                return ids
+        except Exception:
+            pass
+    return []
+
 def ouvrir_testeur():
     env = _xenv()
-    try:
-        out = subprocess.run(["xdotool", "search", "--name", "^Testeur de code"], env=env, capture_output=True, text=True, timeout=5)
-        ids = [x for x in out.stdout.split() if x.strip()]
-        if ids:
-            subprocess.run(["xdotool", "windowactivate", ids[0]], env=env, timeout=5)
+    ids = _trouver_fenetres_testeur(env)
+    if ids:
+        try:
+            subprocess.run(["xdotool", "windowmap", ids[0]], env=env, timeout=4)
+            subprocess.run(["xdotool", "windowactivate", ids[0]], env=env, timeout=4)
             return "active"
-    except Exception:
-        pass
+        except Exception:
+            pass
     profil = os.path.expanduser("~/.mozilla/testeur-code")
     os.makedirs(profil, exist_ok=True)
     subprocess.Popen(["firefox-esr", "--no-remote", "--profile", profil, "--class", "TesteurCode",
                       "http://127.0.0.1:%d/testeur.html" % PORT], env=env,
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     return "ouvert"
+
+def cacher_testeur():
+    env = _xenv()
+    ids = _trouver_fenetres_testeur(env)
+    if ids:
+        try:
+            for wid in ids:
+                subprocess.run(["xdotool", "windowunmap", wid], env=env, timeout=4)
+            return True
+        except Exception:
+            pass
+    return False
+
+
+# ---------------------------------------------------------------------------
+# Modifications temporaires des fichiers du Bureau (validation / refus)
+# ---------------------------------------------------------------------------
+def _dossier_temp():
+    return _dossier(".temp")
+
+def liste_temp():
+    d = _dossier_temp()
+    out = []
+    for f in os.listdir(d):
+        if f.endswith(".json"):
+            m = _lire_json(os.path.join(d, f), None)
+            if m and m.get("id"):
+                out.append({
+                    "id": m["id"], "type": m.get("type", "appli"), "nom": m.get("nom", ""),
+                    "cree": m.get("cree", 0), "ajouts": m.get("ajouts", 0),
+                    "suppressions": m.get("suppressions", 0), "diff": m.get("diff", ""),
+                })
+    out.sort(key=lambda x: -x["cree"])
+    return out
+
+def proposer_temp(typ, nom, html, css="", js=""):
+    nom = safe_name(nom)
+    if not nom:
+        return None, "nom invalide"
+    if typ == "document":
+        orig_path = os.path.join(_dossier("Documents"), nom + ".json")
+        if not os.path.exists(orig_path):
+            return None, "document introuvable sur le Bureau"
+        orig_txt = _lire_json(orig_path, {}).get("html", "")
+        nouv_txt = html or ""
+    else:
+        typ = "appli"
+        orig_path = os.path.join(PROJECTS, nom + ".json")
+        if not os.path.exists(orig_path):
+            return None, "application introuvable sur le Bureau"
+        orig_proj = _lire_json(orig_path, {})
+        orig_txt = combine(orig_proj)
+        nouv_txt = combine({"nom": nom, "html": html or "", "css": css or "", "js": js or ""})
+
+    diff_lines = list(difflib.unified_diff(
+        orig_txt.splitlines(), nouv_txt.splitlines(),
+        fromfile="original (%s)" % nom, tofile="temporaire (%s)" % nom, lineterm="", n=2
+    ))
+    ajouts = sum(1 for l in diff_lines if l.startswith("+") and not l.startswith("+++"))
+    suppressions = sum(1 for l in diff_lines if l.startswith("-") and not l.startswith("---"))
+    diff_txt = "\n".join(diff_lines[:300])
+    if len(diff_lines) > 300:
+        diff_txt += "\n... (%d lignes supplémentaires)" % (len(diff_lines) - 300)
+
+    ident = "%d-%s" % (int(time.time() * 1000), re.sub(r"[^\w-]", "_", nom)[:40])
+    item = {
+        "id": ident, "type": typ, "nom": nom,
+        "html": html or "", "css": css or "", "js": js or "",
+        "diff": diff_txt, "ajouts": ajouts, "suppressions": suppressions,
+        "cree": int(time.time()),
+    }
+    _ecrire_json(os.path.join(_dossier_temp(), ident + ".json"), item)
+    return item, None
+
+def valider_temp(ident):
+    if not ident or "/" in ident or "\\" in ident or ident.startswith("."):
+        return None, "identifiant invalide"
+    p = os.path.join(_dossier_temp(), ident + ".json")
+    item = _lire_json(p, None)
+    if not item:
+        return None, "modification temporaire introuvable"
+    nom = safe_name(item.get("nom"))
+    if not nom:
+        return None, "nom invalide"
+    if item.get("type") == "document":
+        _ecrire_json(os.path.join(_dossier("Documents"), nom + ".json"),
+                     {"nom": nom, "html": item.get("html", "")})
+    else:
+        proj = {"nom": nom, "html": item.get("html", ""), "css": item.get("css", ""), "js": item.get("js", "")}
+        _ecrire_json(os.path.join(PROJECTS, nom + ".json"), proj)
+        with open(os.path.join(PROJECTS, nom + ".html"), "w", encoding="utf-8") as f:
+            f.write(combine(proj))
+    try:
+        os.remove(p)
+    except OSError:
+        pass
+    return {"nom": nom, "type": item.get("type", "appli")}, None
+
+def refuser_temp(ident):
+    if not ident or "/" in ident or "\\" in ident or ident.startswith("."):
+        return False
+    p = os.path.join(_dossier_temp(), ident + ".json")
+    if os.path.exists(p):
+        os.remove(p)
+        return True
+    return False
+
 
 PONT_APPLI = (
     "<scr" + "ipt>(function(){var P=function(m){try{parent.postMessage(m,'*')}catch(x){}}};"
@@ -391,20 +531,28 @@ PONT_APPLI = (
     "document.addEventListener('mousedown',function(){P({iaActif:true})},true);"
     "})();</scr" + "ipt>")
 
-SYSTEM_CODE = (
-    "Tu es un expert en développement web : HTML, CSS et JavaScript. Réponds toujours en français. "
-    "RÈGLE STRICTE : réponds uniquement avec UN SEUL fichier HTML complet et autonome, dans un seul bloc de code ```html, "
-    "sans aucun texte ni explication avant ou après. Le CSS doit être dans une balise <style> et le JavaScript dans une balise <script>, "
-    "à l'intérieur de ce même fichier. Ne fais jamais référence à un fichier .css ou .js externe. "
-    "N'utilise aucune ressource externe (pas de CDN, pas de police ni d'image en ligne) car l'ordinateur n'a pas Internet."
-)
-SYSTEM_DISCUSSION = (
-    "Tu es un assistant de discussion amical qui fonctionne hors ligne. Réponds toujours en français. "
-    "Tutoie toujours l'utilisateur : dis « tu », jamais « vous ». "
-    "Donne des réponses courtes et claires, en quelques phrases. "
-    "Si l'utilisateur demande d'écrire, de créer ou de corriger du code, une page web ou une application, "
-    "ne rédige pas le code : propose-lui gentiment de passer en mode Code, qui utilise le modèle spécialisé dans le code."
-)
+def system_code():
+    return (
+        "Tu es un expert en développement web : HTML, CSS et JavaScript. Réponds toujours en français. "
+        "Date et heure actuelles (heure locale) : " + date_heure_fr() + ". "
+        "RÈGLE STRICTE : réponds uniquement avec UN SEUL fichier HTML complet et autonome, dans un seul bloc de code ```html, "
+        "sans aucun texte ni explication avant ou après. Le CSS doit être dans une balise <style> et le JavaScript dans une balise <script>, "
+        "à l'intérieur de ce même fichier. Ne fais jamais référence à un fichier .css ou .js externe. "
+        "N'utilise aucune ressource externe (pas de CDN, pas de police ni d'image en ligne) car l'ordinateur n'a pas Internet."
+    )
+
+def system_discussion():
+    return (
+        "Tu es un assistant de conversation amical qui fonctionne hors ligne. Réponds toujours en français. "
+        "Tutoie toujours l'utilisateur (dis « tu », jamais « vous »). "
+        "Date et heure actuelles (heure locale) : " + date_heure_fr() + ". "
+        "Si l'utilisateur demande l'heure ou la date, réponds directement avec cette information. "
+        "Donne des réponses naturelles, courtes et claires, en quelques phrases. "
+        "RÈGLE ABSOLUE : tu es strictement en mode Conversation. N'écris JAMAIS de code informatique, "
+        "ni balise HTML, ni CSS, ni JavaScript, ni bloc ```. "
+        "Si l'utilisateur demande d'écrire, de créer ou de corriger du code, une page web ou une application, "
+        "ne donne aucun code : invite-le simplement en une phrase à cliquer sur le mode Code."
+    )
 
 SAFE = re.compile(r"^[^/\\.][^/\\]{0,80}$")
 
@@ -413,6 +561,7 @@ def safe_name(name):
     if not name or not SAFE.match(name) or name in (".", ".."):
         return None
     return name
+
 
 class H(SimpleHTTPRequestHandler):
     def __init__(self, *a, **k):
@@ -426,7 +575,7 @@ class H(SimpleHTTPRequestHandler):
         super().end_headers()
 
     def _json(self, code, obj):
-        data = json.dumps(obj, ensure_ascii=False).encode()
+        data = json.dumps(obj, ensure_ascii=False).encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(data)))
@@ -441,6 +590,13 @@ class H(SimpleHTTPRequestHandler):
         u = urlparse(self.path)
         if u.path == "/api/etat":
             return self.etat()
+        if u.path == "/api/heure":
+            now = datetime.datetime.now()
+            return self._json(200, {
+                "date_heure": date_heure_fr(),
+                "heure": now.strftime("%H:%M"),
+                "date": "%s %d %s %d" % (JOURS_FR[now.weekday()], now.day, MOIS_FR[now.month], now.year),
+            })
         if u.path == "/api/mode":
             return self._json(200, etat_moteur())
         if u.path == "/api/presse":
@@ -451,6 +607,10 @@ class H(SimpleHTTPRequestHandler):
             return self.liste()
         if u.path.startswith("/api/projets/"):
             return self.charger(unquote(u.path[len("/api/projets/"):]))
+        if u.path == "/api/exports":
+            return self._json(200, {"exports": liste_exports(), "dossier": _dossier("Exports")})
+        if u.path.startswith("/api/exports/"):
+            return self.servir_export(unquote(u.path[len("/api/exports/"):]))
         if u.path.startswith("/api/export/"):
             return self.exporter(unquote(u.path[len("/api/export/"):]))
         if u.path.startswith("/applis/"):
@@ -463,6 +623,8 @@ class H(SimpleHTTPRequestHandler):
             return self.doc_charger(unquote(u.path[len("/api/documents/"):]))
         if u.path == "/api/corbeille":
             return self._json(200, {"corbeille": liste_corbeille()})
+        if u.path == "/api/temp":
+            return self._json(200, {"temporaires": liste_temp()})
         if u.path == "/api/clavier":
             return self._json(200, {"disposition": reglages().get("clavier", "fr"), "xkb": clavier_actuel(), "choix": list(DISPOSITIONS)})
         if u.path == "/":
@@ -481,6 +643,26 @@ class H(SimpleHTTPRequestHandler):
             return self.testeur_poster()
         if u.path == "/api/testeur/ouvrir":
             return self._json(200, {"ok": True, "action": ouvrir_testeur()})
+        if u.path == "/api/testeur/cacher":
+            return self._json(200, {"ok": True, "cache": cacher_testeur()})
+        if u.path == "/api/export-fichier":
+            return self.exporter_fichier()
+        if u.path == "/api/temp/proposer":
+            return self.temp_proposer()
+        if u.path == "/api/temp/valider":
+            return self.temp_valider()
+        if u.path == "/api/temp/refuser":
+            return self.temp_refuser()
+        if u.path == "/api/temp/tester":
+            return self.temp_tester()
+        if u.path == "/api/systeme/alimentation":
+            return self.systeme_alimentation()
+        if u.path == "/api/systeme/copyq":
+            subprocess.Popen(["copyq", "show"], env=_xenv(), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+            return self._json(200, {"ok": True})
+        if u.path == "/api/systeme/installer":
+            subprocess.Popen(["/usr/local/bin/ia-installer-fenetre"], env=_xenv(), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+            return self._json(200, {"ok": True})
         if u.path.startswith("/api/projets/"):
             return self.sauver(unquote(u.path[len("/api/projets/"):]))
         if u.path == "/api/renommer":
@@ -507,7 +689,6 @@ class H(SimpleHTTPRequestHandler):
             if not name:
                 return self._json(400, {"erreur": "nom invalide"})
             p = os.path.join(PROJECTS, name + ".json")
-            # v0.1.2 : la suppression met l'application dans la corbeille
             if os.path.exists(p):
                 mettre_corbeille("appli", name)
             return self._json(200, {"ok": True, "corbeille": True})
@@ -522,7 +703,7 @@ class H(SimpleHTTPRequestHandler):
     def etat(self):
         info = etat_moteur()
         info.update({"projets": PROJECTS, "dossier_demande": DOSSIER_DEMANDE, "secours": PROJECTS != DOSSIER_DEMANDE,
-                     "version": "Mini IA Code 0.1.5"})
+                     "version": VERSION, "date_heure": date_heure_fr()})
         self._json(200, info)
 
     def choisir_mode(self):
@@ -565,6 +746,22 @@ class H(SimpleHTTPRequestHandler):
         TESTEUR["version"] += 1
         self._json(200, {"ok": True, "version": TESTEUR["version"]})
 
+    def systeme_alimentation(self):
+        try:
+            d = json.loads(self._body() or b"{}")
+        except ValueError:
+            return self._json(400, {"erreur": "JSON invalide"})
+        act = d.get("action")
+        if act not in ("poweroff", "reboot", "suspend"):
+            return self._json(400, {"erreur": "action inconnue (poweroff, reboot, suspend)"})
+        if os.environ.get("IA_TEST_DRY_RUN"):
+            return self._json(200, {"ok": True, "action": act, "simulation": True})
+        self._json(200, {"ok": True, "action": act})
+        def _exec():
+            time.sleep(0.4)
+            subprocess.run(["sudo", "-n", "/usr/local/bin/ia-alimentation", act], check=False)
+        threading.Thread(target=_exec, daemon=True).start()
+
     def liste(self):
         os.makedirs(PROJECTS, exist_ok=True)
         items = []
@@ -603,11 +800,69 @@ class H(SimpleHTTPRequestHandler):
             json.dump(proj, f, ensure_ascii=False, indent=1)
         try:
             os.replace(tmp, os.path.join(PROJECTS, name + ".json"))
-            with open(os.path.join(PROJECTS, name + ".html"), "w", encoding="utf-8") as f:
+            html_path = os.path.join(PROJECTS, name + ".html")
+            with open(html_path, "w", encoding="utf-8") as f:
                 f.write(combine(proj))
+            os.chmod(html_path, 0o644)
         except OSError as e:
             return self._json(500, {"erreur": "écriture impossible dans %s : %s" % (PROJECTS, e.strerror or e)})
         self._json(200, {"ok": True, "nom": name, "dossier": PROJECTS, "secours": PROJECTS != DOSSIER_DEMANDE})
+
+    def exporter_fichier(self):
+        """0.1.6 : écrit un fichier HTML autonome UTF-8 lisible dans ~/Projets/Exports et ~/Téléchargements."""
+        try:
+            d = json.loads(self._body() or b"{}")
+        except ValueError:
+            return self._json(400, {"erreur": "JSON invalide"})
+        raw_nom = (d.get("nom") or "projet").strip()
+        raw_nom = re.sub(r"[/\\]+", "_", raw_nom).lstrip(".") or "projet"
+        if raw_nom.lower().endswith(".html"):
+            raw_nom = raw_nom[:-5]
+        nom = safe_name(raw_nom) or "projet"
+        proj = {"nom": nom, "html": d.get("html", ""), "css": d.get("css", ""), "js": d.get("js", "")}
+        contenu = combine(proj)
+        exp_dir = _dossier("Exports")
+        chemin = os.path.join(exp_dir, nom + ".html")
+        try:
+            tmp = chemin + ".tmp"
+            with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+                f.write(contenu)
+            os.chmod(tmp, 0o644)
+            os.replace(tmp, chemin)
+        except OSError as e:
+            return self._json(500, {"erreur": "export impossible : %s" % (e.strerror or e)})
+        # Copie aussi dans ~/Téléchargements si accessible
+        dl_path = ""
+        try:
+            dl_dir = os.path.join(os.path.expanduser("~"), "Téléchargements")
+            os.makedirs(dl_dir, exist_ok=True)
+            dl_dest = os.path.join(dl_dir, nom + ".html")
+            with open(dl_dest, "w", encoding="utf-8", newline="\n") as f:
+                f.write(contenu)
+            os.chmod(dl_dest, 0o644)
+            dl_path = dl_dest
+        except OSError:
+            pass
+        self._json(200, {
+            "ok": True, "nom": nom + ".html", "chemin": chemin,
+            "telechargement": dl_path, "taille": os.path.getsize(chemin),
+            "url": "/api/exports/" + quote(nom + ".html"),
+        })
+
+    def servir_export(self, raw):
+        name = safe_name(raw)
+        if not name or not name.endswith(".html"):
+            return self.send_error(404, "Export introuvable")
+        p = os.path.join(_dossier("Exports"), name)
+        if not os.path.exists(p):
+            return self.send_error(404, "Export introuvable")
+        with open(p, "rb") as f:
+            data = f.read()
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
 
     def exporter(self, raw):
         name = safe_name(raw)
@@ -615,20 +870,86 @@ class H(SimpleHTTPRequestHandler):
         if not name or not os.path.exists(p):
             return self._json(404, {"erreur": "projet introuvable"})
         with open(p, encoding="utf-8") as f:
-            data = combine(json.load(f)).encode("utf-8")
+            proj = json.load(f)
+        contenu = combine(proj)
+        # Sauvegarde aussi dans Exports pour qu'il soit directement lisible
+        try:
+            exp_p = os.path.join(_dossier("Exports"), name + ".html")
+            with open(exp_p, "w", encoding="utf-8", newline="\n") as ef:
+                ef.write(contenu)
+            os.chmod(exp_p, 0o644)
+        except OSError:
+            pass
+        data = contenu.encode("utf-8")
+        ascii_name = re.sub(r"[^A-Za-z0-9._-]", "_", name) or "projet"
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
-        self.send_header("Content-Disposition", 'attachment; filename="%s.html"' % name.replace('"', ""))
+        self.send_header("Content-Disposition",
+                         'attachment; filename="%s.html"; filename*=UTF-8\'\'%s.html' % (ascii_name, quote(name)))
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)
 
-    # ---------------- v0.1.2 ----------------
+    def temp_proposer(self):
+        try:
+            d = json.loads(self._body() or b"{}")
+        except ValueError:
+            return self._json(400, {"erreur": "JSON invalide"})
+        item, err = proposer_temp(d.get("type", "appli"), d.get("nom", ""),
+                                  d.get("html", ""), d.get("css", ""), d.get("js", ""))
+        if err:
+            return self._json(400, {"erreur": err})
+        self._json(200, {"ok": True, "temporaire": {
+            "id": item["id"], "type": item["type"], "nom": item["nom"],
+            "diff": item["diff"], "ajouts": item["ajouts"], "suppressions": item["suppressions"],
+        }})
+
+    def temp_valider(self):
+        try:
+            d = json.loads(self._body() or b"{}")
+        except ValueError:
+            return self._json(400, {"erreur": "JSON invalide"})
+        res, err = valider_temp(str(d.get("id", "")))
+        if err:
+            return self._json(404, {"erreur": err})
+        self._json(200, dict(res, ok=True))
+
+    def temp_refuser(self):
+        try:
+            d = json.loads(self._body() or b"{}")
+        except ValueError:
+            return self._json(400, {"erreur": "JSON invalide"})
+        ok = refuser_temp(str(d.get("id", "")))
+        self._json(200 if ok else 404, {"ok": ok})
+
+    def temp_tester(self):
+        try:
+            d = json.loads(self._body() or b"{}")
+        except ValueError:
+            return self._json(400, {"erreur": "JSON invalide"})
+        ident = str(d.get("id", ""))
+        if not ident or "/" in ident or "\\" in ident or ident.startswith("."):
+            return self._json(400, {"erreur": "identifiant invalide"})
+        item = _lire_json(os.path.join(_dossier_temp(), ident + ".json"), None)
+        if not item:
+            return self._json(404, {"erreur": "modification temporaire introuvable"})
+        TESTEUR["html"] = item.get("html", "")
+        TESTEUR["css"] = item.get("css", "")
+        TESTEUR["js"] = item.get("js", "")
+        TESTEUR["nom"] = item.get("nom", "") + " (temporaire)"
+        TESTEUR["version"] += 1
+        act = ouvrir_testeur()
+        self._json(200, {"ok": True, "action": act})
+
     def bureau(self):
         ne = [n for n in reglages().get("non_epingles", [])]
-        self._json(200, {"documents": liste_documents(), "corbeille": liste_corbeille(),
-                         "non_epingles": ne, "applis": noms_applis(),
-                         "clavier": reglages().get("clavier", "fr"), "dossier": PROJECTS})
+        self._json(200, {
+            "documents": liste_documents(), "exports": liste_exports(),
+            "corbeille": liste_corbeille(), "temporaires": liste_temp(),
+            "non_epingles": ne, "applis": noms_applis(),
+            "clavier": reglages().get("clavier", "fr"), "dossier": PROJECTS,
+            "date_heure": date_heure_fr(),
+        })
 
     def doc_charger(self, raw):
         name = safe_name(raw)
@@ -700,7 +1021,6 @@ class H(SimpleHTTPRequestHandler):
         self._json(200, {"ok": True, "disposition": dispo, "applique": ok, "erreur": err, "xkb": clavier_actuel()})
 
     def appli(self, raw):
-        """Sert l'application enregistrée comme page web (pour l'ouvrir dans une fenêtre)."""
         name = safe_name(raw[:-5] if raw.endswith(".html") else raw)
         p = os.path.join(PROJECTS, (name or "") + ".json")
         if not name or not os.path.exists(p):
@@ -751,6 +1071,44 @@ class H(SimpleHTTPRequestHandler):
         self.wfile.write((json.dumps(obj, ensure_ascii=False) + "\n").encode("utf-8"))
         self.wfile.flush()
 
+    def _streamer_llama(self, messages, cible):
+        """Appelle llama-server en streaming et renvoie (texte_genere, finish_reason)."""
+        payload = {
+            "messages": messages, "stream": True,
+            "temperature": 0.2 if cible == "code" else 0.4,
+            "max_tokens": 12000 if cible == "code" else 700,
+            "chat_template_kwargs": {"enable_thinking": False},
+        }
+        if cible == "discussion":
+            payload.update({"repeat_penalty": 1.15, "top_p": 0.9})
+        r = urllib.request.Request(LLAMA + "/v1/chat/completions", data=json.dumps(payload).encode(),
+                                   headers={"Content-Type": "application/json"})
+        resp = urllib.request.urlopen(r, timeout=1800)
+        acc = []
+        raison = "stop"
+        try:
+            for raw in resp:
+                line = raw.decode("utf-8", errors="replace").strip()
+                if not line.startswith("data:"):
+                    continue
+                data = line[5:].strip()
+                if data == "[DONE]":
+                    break
+                try:
+                    o = json.loads(data)
+                except ValueError:
+                    continue
+                ch = (o.get("choices") or [{}])[0]
+                txt = (ch.get("delta") or {}).get("content") or ""
+                if txt:
+                    acc.append(txt)
+                    self._ligne({"message": {"role": "assistant", "content": txt}})
+                if ch.get("finish_reason"):
+                    raison = ch.get("finish_reason")
+        finally:
+            resp.close()
+        return "".join(acc), raison
+
     def chat(self):
         try:
             req = json.loads(self._body() or b"{}")
@@ -758,14 +1116,14 @@ class H(SimpleHTTPRequestHandler):
             return self._json(400, {"erreur": "JSON invalide"})
         msgs = [m for m in req.get("messages", [])[-20:]
                 if m.get("role") in ("user", "assistant") and isinstance(m.get("content"), str)]
+        cible_bureau = bool(req.get("cible_bureau"))
         dernier = ""
         for m in reversed(msgs):
             if m["role"] == "user":
                 dernier = m["content"]; break
         question = dernier.split("\n\nVoici mon code actuel :")[0]
-        joint = "\n\nVoici mon code actuel :" in dernier
         mode = MOTEUR["mode"]
-        cible = mode if mode in ("code", "discussion") else detecter(question, joint)
+        cible = mode if mode in ("code", "discussion") else detecter(question, cible_bureau)
 
         self.send_response(200)
         self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
@@ -784,60 +1142,56 @@ class H(SimpleHTTPRequestHandler):
                     return
                 self._ligne({"info": "charge", "cible": cible, "mode": mode,
                              "bascule_s": round(time.time() - t0, 1) if bascule else 0})
-                systeme = SYSTEM_CODE if cible == "code" else SYSTEM_DISCUSSION
-                hist = msgs
+                systeme = system_code() if cible == "code" else system_discussion()
                 if cible == "discussion":
-                    hist = [m for m in msgs if not (m["role"] == "assistant" and "```" in m["content"])]
+                    # 0.1.6 : ne jamais envoyer le code de l'éditeur au modèle de conversation !
+                    hist = []
+                    for m in msgs:
+                        if m["role"] == "assistant" and "```" in m["content"]:
+                            continue
+                        if m["role"] == "user":
+                            propre = m["content"].split("\n\nVoici mon code actuel :")[0].strip()
+                            if propre:
+                                hist.append({"role": "user", "content": propre})
+                        else:
+                            hist.append(m)
+                else:
+                    hist = msgs
                 messages = [{"role": "system", "content": systeme}] + hist
-                payload = {
-                    "messages": messages, "stream": True,
-                    "temperature": 0.2 if cible == "code" else 0.4,
-                    "max_tokens": 3800 if cible == "code" else 700,
-                    "chat_template_kwargs": {"enable_thinking": False},
-                }
-                if cible == "discussion":
-                    payload.update({"repeat_penalty": 1.15, "top_p": 0.9})
-                r = urllib.request.Request(LLAMA + "/v1/chat/completions", data=json.dumps(payload).encode(),
-                                           headers={"Content-Type": "application/json"})
                 try:
-                    resp = urllib.request.urlopen(r, timeout=1800)
+                    total_txt = ""
+                    raison = "stop"
+                    max_tours = 3 if cible == "code" else 1
+                    for tour in range(max_tours):
+                        if tour > 0:
+                            self._ligne({"info": "suite", "cible": cible, "tour": tour})
+                            messages = messages + [
+                                {"role": "assistant", "content": total_txt},
+                                {"role": "user", "content": "Continue exactement là où tu t'es arrêté, sans rien répéter, jusqu'à la fin complète du fichier HTML et de la balise ```."},
+                            ]
+                        morceau, raison = self._streamer_llama(messages, cible)
+                        total_txt += morceau
+                        if raison != "length" or not morceau.strip():
+                            break
+                    self._ligne({"done": True, "raison": raison})
                 except urllib.error.HTTPError as e:
                     self._ligne({"error": "llama-server : " + e.read().decode(errors="replace")[:300]})
-                    return
                 except Exception as e:
                     self._ligne({"error": "llama-server indisponible : " + str(e)})
-                    return
-                try:
-                    for raw in resp:
-                        line = raw.decode("utf-8", errors="replace").strip()
-                        if not line.startswith("data:"):
-                            continue
-                        data = line[5:].strip()
-                        if data == "[DONE]":
-                            break
-                        try:
-                            o = json.loads(data)
-                        except ValueError:
-                            continue
-                        ch = (o.get("choices") or [{}])[0]
-                        txt = (ch.get("delta") or {}).get("content") or ""
-                        if txt:
-                            self._ligne({"message": {"role": "assistant", "content": txt}})
-                        if ch.get("finish_reason"):
-                            self._ligne({"done": True, "raison": ch.get("finish_reason")})
-                finally:
-                    resp.close()
         except (BrokenPipeError, ConnectionResetError):
             pass
+
 
 def combine(p):
     html = p.get("html", "") or ""
     css = p.get("css", "") or ""
     js = p.get("js", "") or ""
     style = "\n<style>\n" + css + "\n</style>\n" if css.strip() else ""
-    script = "\n<script>\n" + js + "\n</script>\n" if js.strip() else ""
+    script = "\n<script>\n" + js.replace("</script", "<\\/script") + "\n</script>\n" if js.strip() else ""
     if re.search(r"<html[\s>]", html, re.I):
         out = html
+        if not re.search(r"<meta[^>]+charset", out, re.I) and re.search(r"<head[^>]*>", out, re.I):
+            out = re.sub(r"(<head[^>]*>)", r'\1\n<meta charset="utf-8">', out, count=1, flags=re.I)
         if style:
             out = re.sub(r"</head>", lambda m: style + m.group(0), out, count=1, flags=re.I) if re.search(r"</head>", out, re.I) else style + out
         if script:
@@ -847,7 +1201,8 @@ def combine(p):
             "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>"
             + (p.get("nom") or "Projet") + "</title>" + style + "</head>\n<body>\n" + html + script + "</body>\n</html>\n")
 
+
 if __name__ == "__main__":
     srv = ThreadingHTTPServer(("127.0.0.1", PORT), H)
-    print("Atelier IA Code sur http://127.0.0.1:%d  (projets : %s)" % (PORT, PROJECTS), flush=True)
+    print("Atelier IA Code 0.1.6 sur http://127.0.0.1:%d  (projets : %s)" % (PORT, PROJECTS), flush=True)
     srv.serve_forever()

@@ -1,10 +1,10 @@
 > **Lightweight edition (2 GB RAM)**: for **Azatoth mini** (Void Linux + IceWM + llama.cpp), see the [Azatoth Installation Guide (EN)](azatoth/INSTALL-GUIDE-AZATOTH-EN.md).
 
-# Mini IA Code 0.1.5 installation guide
+# Mini IA Code 0.1.6 installation guide
 
 Mini IA Code is a small Linux distribution (Debian 12) with a French coding AI. It works **offline**. This guide explains, step by step, how to put it on a USB stick, boot from it, and optionally install it on the hard disk.
 
-Version 0.1.5 targets PCs with **8 GB of RAM**. It includes two local AI models, served by **llama.cpp**:
+Version 0.1.6 targets PCs with **8 GB of RAM**. It includes two local AI models, served by **llama.cpp**:
 
 - **Qwen3.5 4B** for code;
 - **LFM3 1.7B** for conversation.
@@ -31,38 +31,38 @@ Memory measured in an 8 GB virtual machine:
 - About **1.2 GB** used at idle, right after boot.
 - **llama-server**: about **2.9 to 3.0 GB** with Qwen3.5 4B (Code), and about **1.2 GB** with LFM3 1.7B (Discussion). Only one model is loaded at a time.
 
-**Secure Boot can stay enabled**: Mini IA Code 0.1.5 boots through Debian's signed chain (shim signed by Microsoft, then GRUB signed by Debian). No key enrollment is needed.
+**Secure Boot can stay enabled**: Mini IA Code 0.1.6 boots through Debian's signed chain (shim signed by Microsoft, then GRUB signed by Debian). No key enrollment is needed.
 
 ## 1. Download the ISO
 
-The full Mini IA Code 0.1.5 ISO is available **only on MEGA**, in the **Mini IA Code** folder:
+The full Mini IA Code 0.1.6 ISO is available **only on MEGA**, in the **Mini IA Code** folder:
 
-- `mini-ia-code-0.1.5.iso`
+- `mini-ia-code-0.1.6.iso`
 
-On GitHub (repository `balnel21/distro-linux-ia`, *Releases*, tag `v0.1.5`) you will only find:
+On GitHub (repository `balnel21/distro-linux-ia`, *Releases*, tag `v0.1.6`) you will only find:
 
-- `mini-ia-code-0.1.5.iso.sha256`: the SHA256 checksum of the ISO;
-- `verifier-mini-ia-code-0.1.5.bat`: a Windows script that checks the ISO;
-- `mini-ia-code-0.1.5-sources.zip`: the sources and the guides.
+- `mini-ia-code-0.1.6.iso.sha256`: the SHA256 checksum of the ISO;
+- `verifier-mini-ia-code-0.1.6.bat`: a Windows script that checks the ISO;
+- `mini-ia-code-0.1.6-sources.zip`: the sources and the guides.
 
-**[Download mini-ia-code-0.1.5.iso from MEGA](https://mega.nz/file/ylIxnTTC#a1wlD3XZqiafPqxoIVyulG9hPm0reYD5zvt6NDB-5m4)**
+**[Download mini-ia-code-0.1.6.iso from MEGA](https://mega.nz/#!Ox4g0apI!bWOm5bQ3ubXhF2HPAwiidDuDU2xfGthBaKpI4iv9ilU)**
 
 ## 2. Check the ISO
 
-On Windows, put `mini-ia-code-0.1.5.iso` and `verifier-mini-ia-code-0.1.5.bat` in the **same folder**, then double-click the .bat file. It shows the expected checksum and the checksum of the file: **OK** if the ISO is intact.
+On Windows, put `mini-ia-code-0.1.6.iso` and `verifier-mini-ia-code-0.1.6.bat` in the **same folder**, then double-click the .bat file. It shows the expected checksum and the checksum of the file: **OK** if the ISO is intact.
 
 On Linux or macOS:
 
 ```
-sha256sum mini-ia-code-0.1.5.iso
+sha256sum mini-ia-code-0.1.6.iso
 ```
 
-Compare the result with the contents of `mini-ia-code-0.1.5.iso.sha256`.
+Compare the result with the contents of `mini-ia-code-0.1.6.iso.sha256`.
 
-SHA256 of `mini-ia-code-0.1.5.iso` (4,744,806,400 bytes):
+SHA256 of `mini-ia-code-0.1.6.iso` (4,744,806,400 bytes):
 
 ```
-ba9c9329148f72ba7078ae1b9e341b0e362a4551f929f49ff9565b6b8e42f594
+61792674af90a0dd66c10165857c4c54dbf0087770ee1badf1ff31b1c910a69f
 ```
 
 ## 3. Write the ISO to the USB stick
@@ -71,7 +71,7 @@ ba9c9329148f72ba7078ae1b9e341b0e362a4551f929f49ff9565b6b8e42f594
 
 1. Download Rufus from https://rufus.ie and start it.
 2. Under **Device**, select your USB stick.
-3. Click **SELECT** and choose `mini-ia-code-0.1.5.iso`.
+3. Click **SELECT** and choose `mini-ia-code-0.1.6.iso`.
 4. Click **START**. If Rufus asks for the write mode, choose **Write in DD Image mode**.
 5. Accept that the stick will be erased and wait until it finishes.
 
@@ -87,7 +87,7 @@ With this option the stick works, but **saved projects are lost when the PC is t
 ### Option C: Ventoy
 
 1. Install Ventoy on the stick (https://www.ventoy.net, `Ventoy2Disk.exe` on Windows).
-2. Copy `mini-ia-code-0.1.5.iso` onto the stick, like an ordinary file.
+2. Copy `mini-ia-code-0.1.6.iso` onto the stick, like an ordinary file.
 3. Boot from the stick and choose the ISO in the Ventoy menu.
 
 For persistence with Ventoy, see the "Keeping your applications" section of README-FR.md.
@@ -95,7 +95,7 @@ For persistence with Ventoy, see the "Keeping your applications" section of READ
 ### On Linux
 
 ```
-sudo dd if=mini-ia-code-0.1.5.iso of=/dev/sdX bs=4M status=progress conv=fsync
+sudo dd if=mini-ia-code-0.1.6.iso of=/dev/sdX bs=4M status=progress conv=fsync
 ```
 
 Replace `/dev/sdX` with your stick (check the letter carefully: everything on it will be erased).
