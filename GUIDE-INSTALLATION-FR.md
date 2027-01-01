@@ -19,6 +19,8 @@ Configuration minimale :
 - Une clé USB d'au moins **16 Go**, car l'ISO fait 4,7 Go. **Tout le contenu de la clé sera effacé.**
 - Environ 5 Go d'espace disque pour télécharger l'ISO (4,7 Go).
 
+RAM : **4 Go minimum** (mode Discussion seulement), **6 Go minimum pour coder**, **8 Go recommandés**. Détails dans la [fiche de configuration](debian/CONFIG-REQUISE-FR.md).
+
 Configuration recommandée :
 
 - **8 Go de RAM**.

@@ -19,6 +19,8 @@ Minimum:
 - A USB stick of at least **16 GB**, because the ISO is 4.7 GB. **Everything on the stick will be erased.**
 - About 5 GB of free disk space to download the ISO (4.7 GB).
 
+RAM: **4 GB minimum** (Discussion mode only), **6 GB minimum for coding**, **8 GB recommended**. Details in the [requirements sheet](SYSTEM-REQUIREMENTS-EN.md).
+
 Recommended:
 
 - **8 GB of RAM**.
