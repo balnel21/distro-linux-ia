@@ -16,10 +16,10 @@ Only one model is loaded at a time.
 Minimum:
 
 - A 64-bit (amd64) PC, BIOS or UEFI.
-- A USB stick of at least **16 GB**, because the ISO is 4.7 GB. **Everything on the stick will be erased.**
+- A USB stick of at least **8 GB** (16 GB recommended), because the ISO is 4.7 GB. **Everything on the stick will be erased.**
 - About 5 GB of free disk space to download the ISO (4.7 GB).
 
-RAM: **4 GB minimum** (Discussion mode only), **6 GB minimum for coding**, **8 GB recommended**. Details in the [requirements sheet](debian/SYSTEM-REQUIREMENTS-EN.md).
+RAM: **4 GB** limited config (Discussion only), **6 GB** minimum config (Code), **8 GB recommended**. Details in the [product sheet](debian/SYSTEM-REQUIREMENTS-EN.md).
 
 Recommended:
 

@@ -16,10 +16,10 @@ Un seul modèle est chargé à la fois.
 Configuration minimale :
 
 - Un PC 64 bits (amd64), en BIOS ou en UEFI.
-- Une clé USB d'au moins **16 Go**, car l'ISO fait 4,7 Go. **Tout le contenu de la clé sera effacé.**
+- Une clé USB d'au moins **8 Go** (16 Go conseillés), car l'ISO fait 4,7 Go. **Tout le contenu de la clé sera effacé.**
 - Environ 5 Go d'espace disque pour télécharger l'ISO (4,7 Go).
 
-RAM : **4 Go minimum** (mode Discussion seulement), **6 Go minimum pour coder**, **8 Go recommandés**. Détails dans la [fiche de configuration](debian/CONFIG-REQUISE-FR.md).
+RAM : **4 Go** en config difficile (Discussion seulement), **6 Go** en config minimale (Code), **8 Go recommandés**. Détails dans la [fiche produit](debian/CONFIG-REQUISE-FR.md).
 
 Configuration recommandée :
 
