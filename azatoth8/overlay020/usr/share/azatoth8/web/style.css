@@ -1,0 +1,10 @@
+* { box-sizing: border-box; }
+body { margin: 0; font-family: "DejaVu Sans", sans-serif; background: #c0c0c0; color: #000; font-size: 13px; }
+button { font: inherit; background: #c0c0c0; border: 2px outset #fff; padding: 3px 8px; cursor: pointer; }
+button:active { border-style: inset; }
+button:disabled { color: #808080; }
+button.gros { font-size: 15px; font-weight: bold; padding: 6px 16px; }
+header.barre { display: flex; align-items: center; gap: 6px; padding: 4px 6px; background: #000080; color: #fff; font-weight: bold; }
+header.barre .espace { flex: 1; }
+header.barre button { color: #000; font-weight: normal; }
+#horloge { font-variant-numeric: tabular-nums; }

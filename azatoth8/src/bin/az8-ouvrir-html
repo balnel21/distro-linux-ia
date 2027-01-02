@@ -1,0 +1,7 @@
+#!/bin/sh
+# Ouverture d'un fichier .html (double-clic dans PCManFM) dans le lecteur HTML d'Azatoth
+[ $# -eq 0 ] && exec /usr/local/bin/az8-fenetre lecteur
+for f in "$@"; do
+  case "$f" in file://*) f=$(python3 -c 'import sys,urllib.parse; print(urllib.parse.unquote(sys.argv[1][7:]))' "$f") ;; esac
+  /usr/local/bin/az8-fenetre lecteur "$f" &
+done

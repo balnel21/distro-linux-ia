@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Lecteur HTML</title><link rel="stylesheet" href="style.css">
+<style>
+body { display: flex; flex-direction: column; height: 100vh; }
+.haut { display: flex; gap: 4px; padding: 4px; align-items: center; }
+#adresse { flex: 1; font: inherit; border: 2px inset #fff; padding: 3px; }
+iframe { flex: 1; border: 2px inset #fff; background: #fff; }
+</style></head>
+<body>
+<header class="barre"><span id="titre">Lecteur HTML</span></header>
+<div class="haut"><button id="back" title="Précédent">◀</button><button id="fwd" title="Suivant">▶</button><button id="reload" title="Recharger">⟳</button>
+<input id="adresse" placeholder="Adresse ou chemin d'un fichier HTML"><button id="go">Aller</button><button id="ouvrir">Ouvrir un fichier</button><button id="plein">Plein écran</button></div>
+<iframe id="vue"></iframe>
+<dialog id="dlg"><h3>Ouvrir un fichier</h3><p id="dossier"></p><ul id="liste" style="max-height:300px;overflow:auto"></ul><button onclick="dlg.close()">Fermer</button></dialog>
+<script>
+const $ = (id) => document.getElementById(id);
+let hist = [], pos = -1;
+const params = new URLSearchParams(location.search);
+function versUrl(a) {
+  a = a.trim();
+  if (!a) return "";
+  if (a.startsWith("/")) return "/fichier" + a.split("/").map(encodeURIComponent).join("/");
+  if (a.startsWith("file://")) return "/fichier" + a.slice(7).split("/").map(encodeURIComponent).join("/");
+  if (!/^https?:\/\//i.test(a)) a = "https://" + a;
+  return a;
+}
+function afficher(u, ajouter) {
+  $("vue").src = u;
+  if (ajouter) { hist = hist.slice(0, pos + 1); hist.push(u); pos = hist.length - 1; }
+  $("adresse").value = u.startsWith("/fichier/") ? decodeURIComponent(u.slice(8)) : u;
+}
+function aller() { const u = versUrl($("adresse").value); if (u) afficher(u, true); }
+$("go").onclick = aller;
+$("adresse").addEventListener("keydown", e => { if (e.key === "Enter") aller(); });
+$("back").onclick = () => { if (pos > 0) { pos--; afficher(hist[pos], false); } };
+$("fwd").onclick = () => { if (pos < hist.length - 1) { pos++; afficher(hist[pos], false); } };
+$("reload").onclick = () => { try { $("vue").contentWindow.location.reload(); } catch (e) { $("vue").src = $("vue").src; } };
+$("plein").onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); };
+$("vue").addEventListener("load", () => { try { const t = $("vue").contentDocument.title; if (t) $("titre").textContent = t; } catch (e) {} });
+async function lister(d) {
+  const r = await (await fetch("/api/lister?dossier=" + encodeURIComponent(d))).json();
+  $("dossier").textContent = r.dossier;
+  const L = $("liste"); L.innerHTML = "";
+  const up = document.createElement("li"); const ub = document.createElement("button"); ub.textContent = ".."; ub.onclick = () => lister(r.parent); up.appendChild(ub); L.appendChild(up);
+  for (const e of r.elements) {
+    if (!e.dossier && !/\.html?$/i.test(e.nom)) continue;
+    const li = document.createElement("li"); const b = document.createElement("button");
+    b.textContent = (e.dossier ? "📁 " : "") + e.nom;
+    const chemin = r.dossier.replace(/\/$/, "") + "/" + e.nom;
+    b.onclick = () => { if (e.dossier) lister(chemin); else { afficher(versUrl(chemin), true); dlg.close(); } };
+    li.appendChild(b); L.appendChild(li);
+  }
+}
+$("ouvrir").onclick = () => { lister("/home/ia/Projets"); dlg.showModal(); };
+const f = params.get("fichier");
+if (f) afficher(versUrl(f), true);
+else { $("vue").srcdoc = "<body style='font-family:sans-serif;padding:30px'><h2>Navigateur Azatoth</h2><p>Tape une adresse, ou ouvre un fichier HTML. Sans Internet, seuls les fichiers locaux s'affichent.</p></body>"; }
+if (params.get("lecteur")) document.title = "Lecteur HTML";
+</script>
+</body></html>

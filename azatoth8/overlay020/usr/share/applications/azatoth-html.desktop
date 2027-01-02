@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Lecteur HTML Azatoth
+Name[fr]=Lecteur HTML Azatoth
+Exec=/usr/local/bin/az8-ouvrir-html %f
+Icon=text-html
+Terminal=false
+MimeType=text/html;application/xhtml+xml;
+NoDisplay=true

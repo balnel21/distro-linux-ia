@@ -1,0 +1,25 @@
+#!/bin/sh
+# Ouvre une fenêtre Azatoth sur les 2/3 droits de l'écran
+QUOI="$1"; FICHIER="$2"
+DIM=$(xrandr 2>/dev/null | awk '/\*/ {print $1; exit}')
+W=$(echo "$DIM" | cut -dx -f1); H=$(echo "$DIM" | cut -dx -f2)
+[ -z "$W" ] && W=1280; [ -z "$H" ] && H=800
+W3=$((W / 3)); [ "$W3" -lt 320 ] && W3=320
+X=$((W3 + 8)); WA=$((W - W3 - 16)); HA=$((H - 70))
+case "$QUOI" in
+  code) URL="http://127.0.0.1:8765/code.html"; T="Fenêtre de code"; C=AzatothCode ;;
+  testeur) URL="http://127.0.0.1:8765/testeur.html"; T="Testeur de code"; C=AzatothTesteur ;;
+  navigateur) URL="http://127.0.0.1:8765/navigateur.html"; T="Navigateur Azatoth"; C=AzatothNav ;;
+  lecteur) URL="http://127.0.0.1:8765/lecteur.html"; T="Lecteur HTML"; C=AzatothLecteur ;;
+  *) URL="$QUOI"; T="Azatoth"; C=AzatothApp ;;
+esac
+if [ -n "$FICHIER" ]; then
+  ENC=$(python3 -c 'import sys,urllib.parse,os; print(urllib.parse.quote(os.path.realpath(sys.argv[1])))' "$FICHIER")
+  URL="$URL?fichier=$ENC"
+fi
+# une seule fenêtre de code / testeur : si déjà ouverte, la remonter
+if [ "$QUOI" = code ] || [ "$QUOI" = testeur ]; then
+  ID=$(xdotool search --class "$C" 2>/dev/null | head -1)
+  if [ -n "$ID" ]; then xdotool windowactivate "$ID" 2>/dev/null || true; exit 0; fi
+fi
+exec /usr/local/bin/azatoth-view --class "$C" --title "$T" --geometry "${WA}x${HA}+${X}+10" "$URL"

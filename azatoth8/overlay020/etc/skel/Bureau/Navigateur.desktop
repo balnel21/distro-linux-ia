@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Navigateur
+Comment=Navigateur Azatoth
+Exec=/usr/local/bin/az8-fenetre navigateur
+Icon=web-browser
+Terminal=false
