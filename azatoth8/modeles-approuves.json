@@ -1,0 +1,90 @@
+{
+ "version": 1,
+ "titre": "IA approuvées",
+ "modeles": [
+  {
+   "id": "lfm3",
+   "nom": "LFM3 1.7B heretic Q4_K_M",
+   "fichier": "LFM3-1.7B-OPUS55-FRONTEND-CODER-heretic-Q4_K_M.gguf",
+   "url": "https://huggingface.co/minas2025/LFM3-1.7B-OPUS55-FRONTEND-CODER-heretic-GGUF/resolve/main/LFM3-1.7B-OPUS55-FRONTEND-CODER-heretic-Q4_K_M.gguf",
+   "octets": 1099627264,
+   "taille": "1,1 Go",
+   "ram_mo": 2800,
+   "usage": "code",
+   "statut": "Testée sur Azatoth",
+   "note": "modèle d'Azatoth 0.1.5 mini"
+  },
+  {
+   "id": "itera",
+   "nom": "IteraCoder 4B v4 Q6_K",
+   "fichier": "IteraCoder-4B-v4-Q6_K.gguf",
+   "url": "https://huggingface.co/IteraCompute/IteraCoder-4B-v4-GGUF/resolve/main/IteraCoder-4B-v4-Q6_K.gguf",
+   "octets": 3563033632,
+   "taille": "3,6 Go",
+   "ram_mo": 5600,
+   "usage": "code",
+   "statut": "Testée sur Azatoth",
+   "note": "a réussi Pong du 1er coup"
+  },
+  {
+   "id": "qwen4b",
+   "nom": "Qwen3.5 4B Q6_K",
+   "fichier": "Qwen3.5-4B-Q6_K.gguf",
+   "url": "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/main/Qwen3.5-4B-Q6_K.gguf",
+   "octets": 3525956768,
+   "taille": "3,5 Go",
+   "ram_mo": 6000,
+   "usage": "code",
+   "statut": "Testée sur Azatoth",
+   "note": "a réussi Snake"
+  },
+  {
+   "id": "qwen7b",
+   "nom": "Qwen2.5-Coder 7B Q4_K_M",
+   "fichier": "qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+   "url": "https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct-GGUF/resolve/main/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+   "octets": 4683073536,
+   "taille": "4,7 Go",
+   "ram_mo": 7000,
+   "usage": "code",
+   "statut": "Réputée",
+   "note": ""
+  },
+  {
+   "id": "luciole8b",
+   "nom": "Luciole 8B Instruct 1.1 Q4_K_M (français)",
+   "fichier": "Luciole-8B-Instruct-1.1-Q4_K_M.gguf",
+   "url": "https://huggingface.co/OpenLLM-France/Luciole-8B-Instruct-1.1-GGUF/resolve/main/Luciole-8B-Instruct-1.1-Q4_K_M.gguf",
+   "octets": 4961321888,
+   "taille": "5,0 Go",
+   "ram_mo": 9000,
+   "usage": "discussion",
+   "statut": "Réputée",
+   "note": "modèle français"
+  },
+  {
+   "id": "qwen9b",
+   "nom": "Qwen3.5 9B Q4_K_M",
+   "fichier": "Qwen3.5-9B-Q4_K_M.gguf",
+   "url": "https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/resolve/main/Qwen3.5-9B-Q4_K_M.gguf",
+   "octets": 5680522464,
+   "taille": "5,7 Go",
+   "ram_mo": 15000,
+   "usage": "code",
+   "statut": "Réputée",
+   "note": "pour 16 Go de RAM"
+  },
+  {
+   "id": "itera9b",
+   "nom": "IteraCoder 9B v3 Q4_K_M",
+   "fichier": "IteraCoder-9B-v3-Q4_K_M.gguf",
+   "url": "https://huggingface.co/IteraCompute/IteraCoder-9B-v3-GGUF/resolve/main/IteraCoder-9B-v3-Q4_K_M.gguf",
+   "octets": 5832000608,
+   "taille": "5,8 Go",
+   "ram_mo": 15000,
+   "usage": "code",
+   "statut": "Réputée",
+   "note": "pour 16 Go de RAM"
+  }
+ ]
+}
