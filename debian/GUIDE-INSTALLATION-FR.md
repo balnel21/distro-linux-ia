@@ -1,3 +1,5 @@
+> ⚠️ **OBSOLÈTE — Mini IA Code (Debian).** Conservé pour les curieux qui veulent tester les premières versions. Utilisez [Azatoth 8](https://github.com/balnel21/distro-linux-ia/releases/tag/v0.2.1) (base Void). Les anciennes ISO et les correctifs Debian ont été retirés de MEGA ; voir les [releases GitHub](https://github.com/balnel21/distro-linux-ia/releases) pour les fichiers encore disponibles.
+
 > **Édition légère (2 Go de RAM)** : pour **Azatoth mini** (Void Linux + IceWM + llama.cpp), voir le [Guide d'installation Azatoth (FR)](azatoth/GUIDE-INSTALLATION-AZATOTH-FR.md).
 
 # Guide d'installation de Mini IA Code 0.1.6.1

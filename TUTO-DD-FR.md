@@ -1,3 +1,5 @@
+> ⚠️ **OBSOLÈTE :** les versions de Mini IA Code basées sur Debian mentionnées dans ce tutoriel sont obsolètes ; utilisez [Azatoth 8](https://github.com/balnel21/distro-linux-ia/releases/tag/v0.2.1) (base Void). La méthode d'écriture en mode DD reste utilisable pour Azatoth.
+
 # Tuto : écrire l'ISO sur une clé USB en mode DD
 
 Les ISO de Mini IA Code (Linux Azatoth 8 Go) et d'Azatoth mini (2 Go) sont **hybrides** : on peut les copier telles quelles sur une clé USB, octet par octet (c'est ce qu'on appelle le mode « DD »).

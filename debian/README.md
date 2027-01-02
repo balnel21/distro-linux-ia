@@ -1,3 +1,7 @@
+> ⚠️ **OBSOLÈTE — Mini IA Code (Debian).** Conservé pour les curieux qui veulent tester les premières versions. Utilisez [Azatoth 8](https://github.com/balnel21/distro-linux-ia/releases/tag/v0.2.1) (base Void). Les anciennes ISO et les correctifs Debian ont été retirés de MEGA ; voir les [releases GitHub](https://github.com/balnel21/distro-linux-ia/releases) pour les fichiers encore disponibles.
+
+> ⚠️ **OBSOLETE — Mini IA Code (Debian).** Kept for anyone curious who wants to try the early versions. Use [Azatoth 8](https://github.com/balnel21/distro-linux-ia/releases/tag/v0.2.1) (Void based). The old Debian ISOs and patches have been removed from MEGA; see the [GitHub releases](https://github.com/balnel21/distro-linux-ia/releases) for files still available there.
+
 # Mini IA Code 0.1.6.1 (Debian 12) — sources et reconstruction complète
 
 Sources complètes permettant de **reconstruire l'ISO Mini IA Code 0.1.6.1 de zéro** avec `live-build`.
