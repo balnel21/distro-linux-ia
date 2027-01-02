@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Testeur de code</title><link rel="stylesheet" href="style.css">
+<style>
+body { display: flex; flex-direction: column; height: 100vh; }
+.haut { display: flex; gap: 6px; align-items: center; padding: 4px; }
+.haut .espace { flex: 1; }
+iframe { flex: 1; border: 2px inset #fff; background: #fff; width: 100%; }
+#console { height: 120px; overflow: auto; background: #000; color: #0f0; font-family: "DejaVu Sans Mono", monospace; font-size: 12px; padding: 4px; border: 2px inset #fff; white-space: pre-wrap; }
+.err { color: #ff6060; }
+.warn { color: #ffd060; }
+body.plein .haut, body.plein header, body.plein #console, body.plein .ctitre { display: none; }
+#quitterPlein { display: none; position: fixed; top: 4px; right: 4px; z-index: 9; opacity: 0.7; }
+body.plein #quitterPlein { display: block; }
+.ctitre { padding: 2px 6px; font-weight: bold; }
+</style></head>
+<body>
+<header class="barre"><span>Testeur de code</span></header>
+<div class="haut"><button id="btnActualiser">Actualiser</button><button id="btnPlein">Plein écran</button><button id="btnConsole">Effacer la console</button><span class="espace"></span><span id="etat"></span></div>
+<iframe id="vue" title="Aperçu"></iframe>
+<div class="ctitre">Console JavaScript</div>
+<div id="console"></div>
+<button id="quitterPlein">Quitter le plein écran</button>
+<script>
+const $ = (id) => document.getElementById(id);
+const vue = $("vue");
+let version = -1;
+function log(niveau, args) {
+  const d = document.createElement("div");
+  if (niveau === "error") d.className = "err";
+  if (niveau === "warn") d.className = "warn";
+  d.textContent = "[" + niveau + "] " + args.map(a => { try { return typeof a === "object" ? JSON.stringify(a) : String(a); } catch (e) { return String(a); } }).join(" ");
+  $("console").appendChild(d); $("console").scrollTop = 1e9;
+}
+window.addEventListener("message", (e) => {
+  if (e.data && e.data.az8console) log(e.data.niveau, e.data.args);
+});
+const CAPTURE = "<script>(function(){function s(n,a){try{parent.postMessage({az8console:true,niveau:n,args:a},'*')}catch(e){}}"
+  + "['log','info','warn','error','debug'].forEach(function(n){var o=console[n];console[n]=function(){s(n,Array.prototype.slice.call(arguments));if(o)o.apply(console,arguments)}});"
+  + "window.addEventListener('error',function(e){s('error',[e.message+' (ligne '+e.lineno+')'])});"
+  + "window.addEventListener('unhandledrejection',function(e){s('error',['Promesse rejetée : '+(e.reason&&e.reason.message||e.reason)])});"
+  + "window.addEventListener('load',function(){setTimeout(function(){try{window.focus();var f=document.querySelector('[autofocus]')||document.querySelector('canvas,button,input');if(f&&f.focus)f.focus();}catch(e){}},50)});"
+  + "document.addEventListener('mousedown',function(){window.focus()});"
+  + "})();</scr" + "ipt>";
+function complet(p) {
+  const html = p.html || "", css = p.css || "", js = p.js || "";
+  const style = css.trim() ? "\n<style>\n" + css + "\n</style>\n" : "";
+  const script = js.trim() ? "\n<script>\n" + js.replace(/<\/script/gi, "<\\/script") + "\n</scr" + "ipt>\n" : "";
+  let out;
+  if (/<html[\s>]/i.test(html)) {
+    out = html;
+    if (/<head[^>]*>/i.test(out)) out = out.replace(/<head[^>]*>/i, m => m + CAPTURE); else out = CAPTURE + out;
+    if (style) out = /<\/head>/i.test(out) ? out.replace(/<\/head>/i, () => style + "</head>") : style + out;
+    if (script) out = /<\/body>/i.test(out) ? out.replace(/<\/body>/i, () => script + "</body>") : out + script;
+  } else {
+    out = "<!DOCTYPE html><html lang=\"fr\"><head><meta charset=\"utf-8\">" + CAPTURE + style + "</head><body>\n" + html + script + "</body></html>";
+  }
+  return out;
+}
+async function lire(force) {
+  try {
+    const p = await (await fetch("/api/testeur")).json();
+    if (p.version !== version || force) {
+      version = p.version;
+      $("console").innerHTML = "";
+      if (!p.html && !p.css && !p.js) { vue.srcdoc = "<p style='font-family:sans-serif;padding:20px;color:#555'>En attente du code…</p>"; }
+      else vue.srcdoc = complet(p);
+      $("etat").textContent = "mis à jour à " + new Date().toLocaleTimeString("fr-FR");
+    }
+  } catch (e) { $("etat").textContent = "serveur injoignable"; }
+}
+vue.addEventListener("load", () => { try { vue.contentWindow.focus(); } catch (e) {} });
+$("btnActualiser").onclick = () => lire(true);
+$("btnConsole").onclick = () => $("console").innerHTML = "";
+function plein(on) {
+  document.body.classList.toggle("plein", on);
+  try { if (on) document.documentElement.requestFullscreen(); else if (document.fullscreenElement) document.exitFullscreen(); } catch (e) {}
+  setTimeout(() => { try { vue.contentWindow.focus(); } catch (e) {} }, 100);
+}
+$("btnPlein").onclick = () => plein(true);
+$("quitterPlein").onclick = () => plein(false);
+document.addEventListener("keydown", e => { if (e.key === "Escape" && document.body.classList.contains("plein")) plein(false); if (e.key === "F11") { e.preventDefault(); plein(!document.body.classList.contains("plein")); } });
+setInterval(() => lire(false), 1000); lire(true);
+</script>
+</body></html>

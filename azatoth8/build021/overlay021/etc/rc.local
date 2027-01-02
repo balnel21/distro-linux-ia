@@ -1,0 +1,47 @@
+#!/bin/sh
+hostname azatoth8 2>/dev/null || true
+chmod 666 /dev/ttyS0 2>/dev/null || true
+
+# zram : 50 % de la RAM, compression zstd, aucun fichier d'échange
+if modprobe zram 2>/dev/null; then
+  echo zstd > /sys/block/zram0/comp_algorithm 2>/dev/null || true
+  MEM_KB=$(awk '/MemTotal:/ {print $2}' /proc/meminfo)
+  echo $((MEM_KB * 1024 / 2)) > /sys/block/zram0/disksize 2>/dev/null && mkswap /dev/zram0 >/dev/null 2>&1 && swapon -p 100 /dev/zram0 2>/dev/null || true
+fi
+
+if id ia >/dev/null 2>&1; then
+  mkdir -p /home/ia
+  if [ ! -s /home/ia/.xinitrc ] || ! grep -q az8-serveur /home/ia/.xinitrc 2>/dev/null; then
+    cp -a /etc/skel/. /home/ia/ 2>/dev/null || true
+  fi
+  mkdir -p /home/ia/Bureau /home/ia/Projets/Documents /home/ia/Projets/Corbeille /home/ia/Projets/Exports \
+           /home/ia/Projets/.discussions /home/ia/Téléchargements
+  chown -R ia:ia /home/ia 2>/dev/null || true
+fi
+
+# Persistance : partition AZATOTH_DATA ou fichier azatoth-persist.img
+PERSIST_MNT="/mnt/persist"
+mkdir -p "$PERSIST_MNT"
+MOUNTED=0
+DEV=$(blkid -L AZATOTH_DATA 2>/dev/null || true)
+if [ -n "$DEV" ] && mount "$DEV" "$PERSIST_MNT" 2>/dev/null; then
+  MOUNTED=1
+elif [ -f /run/initramfs/live/azatoth-persist.img ] && mount -o loop /run/initramfs/live/azatoth-persist.img "$PERSIST_MNT" 2>/dev/null; then
+  MOUNTED=1
+fi
+if [ "$MOUNTED" -eq 1 ] && id ia >/dev/null 2>&1; then
+  mkdir -p "$PERSIST_MNT/Projets/Documents" "$PERSIST_MNT/Projets/Corbeille" "$PERSIST_MNT/Projets/Exports" \
+           "$PERSIST_MNT/Projets/.discussions" "$PERSIST_MNT/Projets/Modeles"
+  mount --bind "$PERSIST_MNT/Projets" /home/ia/Projets 2>/dev/null || true
+  chown -R ia:ia /home/ia/Projets 2>/dev/null || true
+fi
+
+# Modèles sur un système installé : copiés depuis l'ISO au premier démarrage si absents
+if [ -d /opt/azatoth/models ] && [ -d /run/initramfs/live/models ]; then :; fi
+
+# Réseau, Bluetooth
+rfkill unblock all 2>/dev/null || true
+
+# Heure de Paris
+ln -sfn /usr/share/zoneinfo/Europe/Paris /etc/localtime
+echo Europe/Paris > /etc/timezone

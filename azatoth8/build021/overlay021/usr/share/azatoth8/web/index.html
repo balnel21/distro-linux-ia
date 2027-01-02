@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Azatoth 8</title><link rel="stylesheet" href="style.css">
+<style>
+body { display: flex; flex-direction: column; height: 100vh; }
+.outils { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-bottom: 2px groove #fff; }
+#messages { flex: 1; overflow: auto; background: #fff; border: 2px inset #fff; margin: 4px; padding: 6px; }
+.msg { margin: 4px 0; }
+.msg .qui { font-weight: bold; font-size: 11px; color: #000080; }
+.msg.user .qui { color: #800000; }
+.msg .bulle { white-space: pre-wrap; }
+.modes { display: flex; gap: 4px; padding: 0 4px; align-items: center; }
+.modes button.actif { border-style: inset; background: #dcdcdc; font-weight: bold; }
+.saisie { padding: 4px; }
+textarea { width: 100%; font: inherit; border: 2px inset #fff; }
+.ligne { display: flex; gap: 4px; justify-content: flex-end; margin-top: 4px; }
+#etat { font-size: 11px; padding: 2px 6px; }
+dialog { border: 2px outset #fff; background: #c0c0c0; width: 92%; }
+.modele { display: flex; align-items: center; gap: 6px; padding: 3px 0; border-bottom: 1px solid #808080; }
+.modele.gris { color: #808080; }
+.modele .nom { flex: 1; }
+#tempZone { margin: 4px; padding: 4px; border: 2px solid #008000; background: #e8ffe8; }
+pre.diff { max-height: 120px; overflow: auto; background: #fff; font-size: 11px; }
+</style></head>
+<body>
+<header class="barre"><span>Azatoth 8 <small>0.2.1</small></span><span class="espace"></span><span id="horloge"></span><button id="btnAlim" title="Éteindre ou redémarrer">Éteindre</button></header>
+<div class="outils">
+  <button id="btnModeles">Modèles</button>
+  <button id="btnCode">Fenêtre de code</button>
+  <button id="btnTesteur">Testeur</button>
+  <button id="btnNav">Navigateur</button>
+  <button id="btnLecteur">Ouvrir un fichier</button>
+  <button id="btnMemoire">Mémoire</button>
+</div>
+<div id="etat">Démarrage…</div>
+<main id="messages"></main>
+<div id="tempZone" hidden>
+  <b>Modification proposée par l'IA</b>
+  <pre class="diff" id="tempApercu"></pre>
+  <div class="ligne"><button id="btnRefuser">✕ Refuser</button><button id="btnValider" class="gros">✓ Valider</button></div>
+</div>
+<div class="modes">Mode :
+  <button data-mode="discussion" class="actif">Discussion</button>
+  <button data-mode="code">Code</button>
+</div>
+<div class="saisie">
+  <textarea id="question" rows="3" placeholder="Ta demande… (Entrée pour envoyer)"></textarea>
+  <div class="ligne"><button id="btnEffacer">Effacer</button><button id="btnEnvoyer" class="gros">Envoyer</button></div>
+</div>
+
+<dialog id="dlgModeles"><h3>Modèle de l'IA</h3><p id="ramInfo"></p><div id="listeModeles"></div>
+<h4>IA approuvées</h4><div id="listeTel"></div><p id="telMsg"></p>
+<div class="ligne"><button onclick="dlgModeles.close()">Fermer</button></div></dialog>
+
+<dialog id="dlgMemoire"><h3>Mémoire de l'IA</h3><p>Écris « retiens que… » dans la discussion pour ajouter un souvenir. Environ 1000 jetons maximum.</p>
+<textarea id="memTexte" rows="8"></textarea><p id="memInfo"></p>
+<div class="ligne"><button id="btnMemEffacer">Tout effacer</button><button id="btnMemSauver">Enregistrer</button><button onclick="dlgMemoire.close()">Fermer</button></div></dialog>
+
+<dialog id="dlgAlim"><h3>Alimentation</h3><div class="ligne"><button id="btnReboot">Redémarrer</button><button id="btnPoweroff">Éteindre</button><button onclick="dlgAlim.close()">Annuler</button></div></dialog>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let mode = "discussion", historique = [], tempId = null, accueilMis = false;
+function bulle(role, texte) {
+  const d = document.createElement("div"); d.className = "msg " + role;
+  d.innerHTML = '<div class="qui"></div><div class="bulle"></div>';
+  d.querySelector(".qui").textContent = role === "user" ? "Toi" : "Azatoth";
+  d.querySelector(".bulle").textContent = texte;
+  $("messages").appendChild(d); $("messages").scrollTop = 1e9;
+  return d.querySelector(".bulle");
+}
+async function horloge() {
+  const n = new Date();
+  $("horloge").textContent = n.toLocaleDateString("fr-FR") + " " + n.toLocaleTimeString("fr-FR", {hour: "2-digit", minute: "2-digit"});
+}
+setInterval(horloge, 10000); horloge();
+async function etat() {
+  try {
+    const e = await (await fetch("/api/etat")).json();
+    const m = e.modeles.find(x => x.id === e.modele);
+    $("etat").textContent = "Modèle : " + (m ? m.nom : "aucun") + " — " + ({pret: "prêt", chargement: "chargement…", erreur: "erreur " + e.erreur, arret: "arrêté"}[e.etat] || e.etat)
+      + " — RAM " + e.ram_mo + " Mo" + (e.persistant ? "" : " — session live sans persistance");
+    if (!accueilMis && e.accueil) { accueilMis = true; bulle("assistant", e.accueil); }
+    window._etat = e;
+  } catch (x) { $("etat").textContent = "serveur local injoignable"; }
+}
+setInterval(etat, 3000); etat();
+
+document.querySelectorAll(".modes button").forEach(b => b.onclick = () => {
+  mode = b.dataset.mode;
+  document.querySelectorAll(".modes button").forEach(x => x.classList.toggle("actif", x === b));
+});
+
+async function envoyer() {
+  const q = $("question").value.trim(); if (!q) return;
+  $("question").value = "";
+  bulle("user", q); historique.push({role: "user", content: q});
+  const cible = bulle("assistant", "…"); let rep = "";
+  try {
+    const r = await fetch("/api/chat", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({messages: historique, mode})});
+    const lecteur = r.body.getReader(); const dec = new TextDecoder(); let reste = "";
+    while (true) {
+      const {value, done} = await lecteur.read(); if (done) break;
+      reste += dec.decode(value, {stream: true});
+      const lignes = reste.split("\n"); reste = lignes.pop();
+      for (const l of lignes) {
+        if (!l.trim()) continue;
+        const j = JSON.parse(l);
+        if (j.delta) { rep += j.delta; cible.textContent = rep; $("messages").scrollTop = 1e9; }
+        if (j.error) { cible.textContent = j.error; }
+        if (j.temporaire) montrerTemp(j.temporaire, j.temp);
+      }
+    }
+  } catch (e) { cible.textContent = "Erreur : " + e; }
+  historique.push({role: "assistant", content: rep});
+}
+$("btnEnvoyer").onclick = envoyer;
+$("question").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); envoyer(); } });
+$("btnEffacer").onclick = () => { historique = []; $("messages").innerHTML = ""; };
+
+function montrerTemp(id, t) {
+  tempId = id; $("tempZone").hidden = false;
+  $("tempApercu").textContent = "HTML :\n" + (t.html || "").slice(0, 600) + "\n\nCSS :\n" + (t.css || "").slice(0, 300) + "\n\nJS :\n" + (t.js || "").slice(0, 300);
+}
+$("btnValider").onclick = async () => {
+  await fetch("/api/temporaire/valider", {method: "POST", body: JSON.stringify({id: tempId})});
+  $("tempZone").hidden = true; ouvrir("code");
+};
+$("btnRefuser").onclick = async () => {
+  await fetch("/api/temporaire/refuser", {method: "POST", body: JSON.stringify({id: tempId})});
+  $("tempZone").hidden = true;
+};
+async function ouvrir(quoi, fichier) {
+  await fetch("/api/ouvrir", {method: "POST", body: JSON.stringify({quoi, fichier})});
+}
+$("btnCode").onclick = () => ouvrir("code");
+$("btnTesteur").onclick = () => ouvrir("testeur");
+$("btnNav").onclick = () => ouvrir("navigateur");
+$("btnLecteur").onclick = () => ouvrir("lecteur");
+
+async function modeles() {
+  const e = window._etat || await (await fetch("/api/etat")).json();
+  $("ramInfo").textContent = "Mémoire détectée : " + e.ram_mo + " Mo. Les modèles trop gros sont grisés.";
+  const L = $("listeModeles"), T = $("listeTel"); L.innerHTML = ""; T.innerHTML = "";
+  for (const m of e.modeles) {
+    const d = document.createElement("div"); d.className = "modele" + ((m.trop_gros || !m.present) ? " gris" : "");
+    const info = m.present ? m.mo + " Mo" : (m.telechargeable ? "non téléchargé" : "absent");
+    d.innerHTML = '<span class="nom"></span><span class="det"></span>';
+    let det = info + (m.trop_gros ? " — trop gros pour cette RAM (" + m.ram_min + " Mo nécessaires)" : "");
+    if (m.statut) det += " · " + m.statut + (m.note ? " : " + m.note : "");
+    if (m.usage) det += " · " + m.usage;
+    d.querySelector(".det").textContent = det;
+    d.querySelector(".nom").textContent = m.nom + (e.modele === m.id ? " (chargé)" : "");
+    if (m.present) {
+      const b = document.createElement("button"); b.textContent = "Utiliser"; b.disabled = m.trop_gros;
+      b.onclick = async () => { await fetch("/api/modele", {method: "POST", body: JSON.stringify({id: m.id})}); dlgModeles.close(); };
+      d.appendChild(b);
+    }
+    (m.present || !m.telechargeable ? L : T).appendChild(d);
+    if (!m.present && m.telechargeable) {
+      const b = document.createElement("button"); b.textContent = "Télécharger (" + m.taille + ")";
+      const t = e.telechargements[m.id];
+      if (t) b.textContent = t.etat;
+      b.onclick = async () => {
+        const r = await (await fetch("/api/telecharger", {method: "POST", body: JSON.stringify({id: m.id})})).json();
+        $("telMsg").textContent = r.ok ? "Téléchargement lancé." : r.erreur;
+      };
+      d.appendChild(b);
+    }
+  }
+  dlgModeles.showModal();
+}
+$("btnModeles").onclick = modeles;
+
+$("btnMemoire").onclick = async () => {
+  const m = await (await fetch("/api/memoire")).json();
+  $("memTexte").value = m.texte;
+  $("memInfo").textContent = "~" + m.jetons + " jetons" + (m.persistant ? "" : " — attention : sans persistance, la mémoire sera perdue à l'arrêt");
+  dlgMemoire.showModal();
+};
+$("btnMemSauver").onclick = async () => { await fetch("/api/memoire", {method: "POST", body: JSON.stringify({texte: $("memTexte").value})}); dlgMemoire.close(); };
+$("btnMemEffacer").onclick = async () => { await fetch("/api/memoire", {method: "POST", body: JSON.stringify({texte: ""})}); $("memTexte").value = ""; };
+
+$("btnAlim").onclick = () => dlgAlim.showModal();
+$("btnReboot").onclick = () => fetch("/api/alimentation", {method: "POST", body: JSON.stringify({action: "reboot"})});
+$("btnPoweroff").onclick = () => fetch("/api/alimentation", {method: "POST", body: JSON.stringify({action: "poweroff"})});
+</script>
+</body></html>

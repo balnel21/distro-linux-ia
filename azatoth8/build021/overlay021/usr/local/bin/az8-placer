@@ -1,0 +1,9 @@
+#!/bin/sh
+# Place la zone de notification dans la barre des tâches, à gauche de l'horloge
+sleep 4
+DIM=$(xrandr 2>/dev/null | awk '/\*/ {print $1; exit}')
+W=$(echo "$DIM" | cut -dx -f1); H=$(echo "$DIM" | cut -dx -f2)
+case "$W" in ''|*[!0-9]*) W=1280 ;; esac
+case "$H" in ''|*[!0-9]*) H=800 ;; esac
+ID=$(xdotool search --name '^stalonetray$' | head -1)
+[ -n "$ID" ] && xdotool windowmove "$ID" $((W * 104 / 128)) $((H - 26))

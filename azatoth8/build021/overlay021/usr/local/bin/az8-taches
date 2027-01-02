@@ -1,0 +1,66 @@
+#!/usr/bin/env python3
+# Liste des fenêtres de la barre des tâches (remplace FvwmIconMan qui affichait « AzBar »)
+import gi, subprocess
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk, GLib, Gdk
+
+def sh(c):
+    try:
+        return subprocess.check_output(c, shell=True, stderr=subprocess.DEVNULL).decode()
+    except Exception:
+        return ""
+
+try:
+    cur = sh("xrandr").split("current")[1]
+    W = int(cur.split("x")[0]); H = int(cur.split("x")[1].split(",")[0])
+except Exception:
+    W, H = 1280, 800
+X = int(W * 14 / 128) + 6
+LARGE = int(W * 90 / 128) - 12
+EXCL = {"AzBar", "stalonetray", "AzClock", "AzTasks", "pcmanfm", "AzatothIA", "FVWM3", "FvwmIconMan", "az8-horloge", "az8-taches", "Azatoth 8"}
+
+w = Gtk.Window(title="AzTasks")
+w.set_wmclass("AzTasks", "AzTasks")
+w.set_decorated(False)
+w.set_default_size(LARGE, 22)
+box = Gtk.Box(spacing=3)
+w.add(box)
+etat = {"sig": None}
+
+def fenetres():
+    res = []
+    for wid in sh("xdotool search --onlyvisible --name .").split():
+        titre = sh("xdotool getwindowname %s" % wid).strip()
+        cls = sh("xprop -id %s WM_CLASS" % wid) or ""
+        noms = titre + " " + cls
+        if not titre or any(e.lower() in noms.lower() for e in EXCL):
+            continue
+        geo = sh("xdotool getwindowgeometry %s" % wid)
+        if "Geometry: 10x10" in geo or "Geometry: 3x3" in geo or "Geometry: 1x1" in geo:
+            continue
+        res.append((wid, titre))
+    return res
+
+def clic(b, wid):
+    subprocess.Popen(["xdotool", "windowactivate", wid])
+
+def maj():
+    f = fenetres()
+    sig = tuple(f)
+    if sig != etat["sig"]:
+        etat["sig"] = sig
+        for c in box.get_children():
+            box.remove(c)
+        for wid, titre in f[:6]:
+            b = Gtk.Button(label=titre[:22])
+            b.set_size_request(150, 20)
+            b.connect("clicked", clic, wid)
+            box.pack_start(b, False, False, 0)
+        box.show_all()
+    return True
+
+maj()
+GLib.timeout_add(1500, maj)
+w.show_all()
+w.move(X, H - 27)
+Gtk.main()

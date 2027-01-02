@@ -1,0 +1,85 @@
+# Azatoth 8 version 0.2.1 - FVWM3 style Windows 95 (couleurs seulement, aucun asset Microsoft)
+DesktopSize 1x1
+Style * Font "xft:DejaVu Sans:size=9"
+Style * BorderWidth 4, HandleWidth 4
+Style * Color #000000/#c0c0c0
+Style * HilightFore #ffffff, HilightBack #000080
+Colorset 0 fg #000000, bg #c0c0c0, hi #ffffff, sh #808080
+Colorset 1 fg #ffffff, bg #000080
+Colorset 2 fg #000000, bg #808080
+TitleStyle Centered Height 20
+TitleStyle Active Colorset 1
+TitleStyle Inactive Colorset 2
+BorderStyle Active Colorset 0
+BorderStyle Inactive Colorset 0
+ButtonStyle All Active Colorset 0
+ButtonStyle All Inactive Colorset 0
+MenuStyle * Font "xft:DejaVu Sans:size=9", Foreground #000000, Background #c0c0c0
+
+# Panneau IA : fixe à gauche, jamais fermable
+Style AzatothIA !Title, !Borders, FixedPosition, FixedSize, Sticky, StaysOnBottom
+Style AzatothIA WindowListSkip, CirculateSkip
+
+DestroyMenu RootMenu
+AddToMenu RootMenu "Azatoth 8" Title
++ "Fenêtre de code" Exec exec /usr/local/bin/az8-fenetre code
++ "Testeur de code" Exec exec /usr/local/bin/az8-fenetre testeur
++ "Navigateur" Exec exec /usr/local/bin/az8-fenetre navigateur
++ "Lecteur HTML" Exec exec /usr/local/bin/az8-fenetre lecteur
++ "Fichiers (Projets)" Exec exec pcmanfm /home/ia/Projets
++ "Documents" Exec exec pcmanfm /home/ia/Projets/Documents
++ "Terminal" Exec exec xterm
++ "Presse-papiers (CopyQ)" Exec exec copyq show
++ "" Nop
++ "Réseau Wi-Fi" Exec exec nm-tray
++ "Bluetooth" Exec exec blueman-manager
++ "Installer Azatoth sur ce PC" Exec exec /usr/local/bin/ia-installer-fenetre
++ "" Nop
++ "Redémarrer" Exec exec sudo -n reboot
++ "Éteindre" Exec exec sudo -n poweroff
+Mouse 1 R A Menu RootMenu N
+Mouse 3 R A Menu RootMenu N
+
+DestroyModuleConfig AzBar:*
+*AzBar: Geometry $[vp.width]x30+0-0
+*AzBar: Back #c0c0c0
+*AzBar: Fore #000000
+*AzBar: Frame 2
+*AzBar: Rows 1
+*AzBar: Columns 128
+*AzBar: Font "xft:DejaVu Sans:bold:size=9"
+*AzBar: (12x1, Frame 2, Padding 0 0, Action (Mouse 1) Menu RootMenu, Title "Démarrer")
+*AzBar: (2x1, Frame 0)
+*AzBar: (90x1, Frame 0)
+*AzBar: (14x1, Frame 0)
+*AzBar: (10x1, Frame 2)
+Style AzBar StaysOnTop, !Title, BorderWidth 1, HandleWidth 0, Sticky
+*AzTasks: Fore #000000
+*AzTasks: Back #c0c0c0
+*AzTasks: Font "xft:DejaVu Sans:size=9"
+*AzTasks: Format "%t"
+*AzTasks: DontShow name=AzBar
+*AzTasks: DontShow name=stalonetray
+*AzTasks: DontShow name=AzClock
+*AzTasks: DontShow name=AzatothIA
+*AzTasks: DontShow name=pcmanfm
+*AzTasks: Button 1 Nop
+*AzBarTime: TimeFormat %H:%M
+
+AddToFunc StartFunction
++ I Module FvwmButtons AzBar
+
+# 0.2.1 : liste des fenêtres, zone de notification et horloge posées sur la barre
+Style AzTasks !Title, !Borders, StaysOnTop, Sticky, WindowListSkip
+Style AzTray !Title, !Borders, StaysOnTop, Sticky, WindowListSkip
+Style AzClock !Title, !Borders, StaysOnTop, Sticky, WindowListSkip
+AddToFunc StartFunction
++ I Exec exec /usr/local/bin/az8-taches
++ I Exec exec /usr/local/bin/az8-placer
++ I Exec exec stalonetray --window-type dock --geometry 5x1 --icon-size 22 --background '#c0c0c0' --scrollbars none --grow-gravity E --kludges force_icons_size --skip-taskbar
++ I Exec exec /usr/local/bin/az8-horloge
+*AzTasks: Geometry 880x22+145-4
+*AzTasks: Background #c0c0c0
+*AzTasks: Foreground #000000
+*AzTasks: ButtonGeometry 160x20
+*AzTasks: ReliefThickness 1
